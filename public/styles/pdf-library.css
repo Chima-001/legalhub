@@ -721,3 +721,24 @@
       cursor: not-allowed;
       opacity: 0.6;
     }
+
+    /* A copied-link receipt stays in view even when the reader is far down the grid. */
+    #share-status {
+      position: fixed;
+      bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: calc(100% - 2rem);
+      box-sizing: border-box;
+      pointer-events: none;
+      z-index: 30;
+    }
+    #share-status:not(:empty) {
+      padding: .65rem 1rem;
+      border-radius: .5rem;
+      background: #233e43;
+      color: #fff;
+      font: 600 .9rem/1.4 system-ui, sans-serif;
+      text-align: center;
+    }

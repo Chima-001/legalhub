@@ -108,7 +108,7 @@
     get(c, 'pick').value = rows.some((r) => r.id === pick) ? pick : '';
     choose(c);
   }
-  async function load(kind, pick = '', notice = '') {
+  async function load(kind, pick = '', receipt = '') {
     if (!open(kind)) return;
     const s = state[kind],
       id = actor,
@@ -146,15 +146,11 @@
         preferredFilter = $('directory-curriculum').value;
         listCourses(pick);
       }
-      say(
-        kind,
-        notice ||
-          (!cur.length
-            ? kind === k
-              ? 'No curricula yet. Create the first one here.'
-              : 'No curricula yet. Use Curricula to create one before adding a course.'
-            : ''),
-      );
+      const empty = cur.length ? '' : kind === k
+        ? 'No curricula yet. Create the first one here.'
+        : 'No curricula yet. Use Curricula to create one before adding a course.';
+      say(kind, receipt || empty);
+      if (receipt) globalThis.LHExpireReceipt?.(get(kind, 'status'), empty);
     } catch (err) {
       if (!active(kind, t)) return;
       s.ready = false;

@@ -266,7 +266,8 @@ const firebaseConfig = {
             const res = await updateAdminPassword(old, newP);
             adminPassMsg.innerHTML =
                 `<span class="${res.success ? 'text-green-600' : 'text-red-600'}">${res.message}</span>`;
-            if (res.success) { document.getElementById('oldAdminPass').value = '';
+            if (res.success) { globalThis.LHExpireReceipt?.(adminPassMsg);
+                document.getElementById('oldAdminPass').value = '';
                 document.getElementById('newAdminPass').value = '';
                 document.getElementById('confirmAdminPass').value = ''; }
         });

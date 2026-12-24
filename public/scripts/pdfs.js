@@ -529,7 +529,10 @@
     menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
   };
 
+  let shareAttempt = 0;
   window.shareMaterial = async function (materialId, materialName) {
+    const ticket = ++shareAttempt, notice = document.getElementById('share-status');
+    if (notice) notice.textContent = '';
     const shareUrl = new URL('./pdf.html', window.location.href);
     // A shared item is not restricted to the recipient's default level or the sender's desk.
     shareUrl.searchParams.set('level', 'all');
@@ -547,7 +550,12 @@
       }
 
       await navigator.clipboard.writeText(shareUrl.href);
-      alert('Material link copied to your clipboard.');
+      if (ticket !== shareAttempt) return;
+      const copied = 'Material link copied to your clipboard.';
+      if (notice) {
+        notice.textContent = copied;
+        globalThis.LHExpireReceipt?.(notice);
+      } else alert(copied); // Older page markup, before the live region was added.
     } catch (error) {
       if (error.name !== 'AbortError') {
         alert('Could not share this material. Please copy the link from your browser.');

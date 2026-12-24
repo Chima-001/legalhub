@@ -69,7 +69,7 @@
             <button id="delete-avatar-btn"
               class="hidden px-4 py-2 rounded-lg text-sm font-semibold text-gray-700 border border-gray-300 hover:bg-gray-50">Delete</button>
           </div>
-          <p id="avatar-status" class="text-xs mt-2"></p>
+          <p id="avatar-status" role="status" class="text-xs mt-2"></p>
         </div>
         <div class="w-full pt-1">
           <h2 class="text-lg font-bold text-gray-900">Personal details</h2>
@@ -107,7 +107,7 @@
             <button id="save-username-btn"
               class="px-5 py-2.5 rounded-lg text-sm font-semibold text-gray-900 hover:brightness-95">Save</button>
           </div>
-          <p id="username-status" class="text-xs mt-2"></p>
+          <p id="username-status" role="status" class="text-xs mt-2"></p>
         </div>
 
         <div class="bg-[#fffdf7] rounded-xl border border-[#e8d9b5] p-6 shadow-sm">
@@ -153,7 +153,7 @@
             <button id="save-email-btn"
               class="px-5 py-2.5 rounded-lg text-sm font-semibold text-gray-900 hover:brightness-95">Update</button>
           </div>
-          <p id="email-status" class="text-xs mt-2"></p>
+          <p id="email-status" role="status" class="text-xs mt-2"></p>
         </div>
 
         <div class="bg-[#fffdf7] rounded-xl border border-[#e8d9b5] p-6 shadow-sm">
@@ -176,7 +176,7 @@
             </svg>
             <span id="password-btn-text">Update password</span>
           </button>
-          <p id="password-status" class="text-xs mt-2"></p>
+          <p id="password-status" role="status" class="text-xs mt-2"></p>
         </div>
       </div>
     </section>
@@ -189,6 +189,7 @@
     </div>
   </main>
 
+  <script src="../scripts/flash-receipt.js"></script>
   <script src="../scripts/avatar.js"></script>
   <script>
     async function compressImage(file, targetKB = 100, maxDim = 400) {
@@ -238,14 +239,20 @@
       }
     }
     document.getElementById("delete-avatar-btn").addEventListener("click", async () => {
-      const { data: { user } } = await supabaseClient.auth.getUser();
-      const path = `${user.id}/avatar.jpg`;
-
-      await supabaseClient.storage.from("avatars").remove([path]);
-      await supabaseClient.from("users").update({ avatar_path: null }).eq("id", user.id);
-
-      document.getElementById("avatar-status").textContent = "Photo removed.";
-      loadAvatar();
+      const status = document.getElementById("avatar-status");
+      status.textContent = "Removing photo…";
+      try {
+        const { data: { user } } = await supabaseClient.auth.getUser();
+        const path = `${user.id}/avatar.jpg`;
+        const removed = await supabaseClient.storage.from("avatars").remove([path]);
+        const cleared = await supabaseClient.from("users").update({ avatar_path: null }).eq("id", user.id);
+        loadAvatar();
+        if (removed?.error !== null || cleared?.error !== null) throw Error();
+        status.textContent = "Photo removed.";
+        globalThis.LHExpireReceipt?.(status);
+      } catch {
+        status.textContent = "Photo removal not confirmed. Reload Profile to check.";
+      }
     });
     loadAvatar();
 
@@ -257,34 +264,39 @@
       const statusEl = document.getElementById("avatar-status");
       statusEl.textContent = "Optimizing...";
 
-      const compressed = await compressImage(file);
-      statusEl.textContent = `Uploading (${Math.round(compressed.size / 1024)}KB)...`;
+      try {
+        const compressed = await compressImage(file);
+        statusEl.textContent = `Uploading (${Math.round(compressed.size / 1024)}KB)...`;
 
-      const { data: { user } } = await supabaseClient.auth.getUser();
-      const path = `${user.id}/avatar.jpg`;
-
-      const { error: uploadError } = await supabaseClient.storage
-        .from("avatars")
-        .upload(path, compressed, { upsert: true, contentType: "image/jpeg" });
-
-      if (uploadError) {
-        statusEl.textContent = "Upload failed.";
-        return;
+        const { data: { user } } = await supabaseClient.auth.getUser();
+        const path = `${user.id}/avatar.jpg`;
+        const uploaded = await supabaseClient.storage
+          .from("avatars")
+          .upload(path, compressed, { upsert: true, contentType: "image/jpeg" });
+        if (!uploaded) throw Error();
+        if (uploaded.error) {
+          statusEl.textContent = "Upload failed.";
+          return;
+        }
+        const saved = await supabaseClient.from("users").update({ avatar_path: path }).eq("id", user.id);
+        loadAvatar();
+        if (uploaded.error !== null || saved?.error !== null) throw Error();
+        statusEl.textContent = "Photo updated!";
+        globalThis.LHExpireReceipt?.(statusEl);
+      } catch {
+        statusEl.textContent = "Photo update not confirmed. Reload Profile to check.";
       }
-
-      await supabaseClient.from("users").update({ avatar_path: path }).eq("id", user.id);
-      loadAvatar();
-      statusEl.textContent = "Photo updated!";
     });
   </script>
   <script src="../scripts/academic/profile-level.js"></script>
   <script>
     let currentUser = null;
 
-    function statusEl(id, msg, isError = false) {
+    function statusEl(id, msg, kind) {
       const el = document.getElementById(id);
       el.textContent = msg;
-      el.className = "text-xs mt-1 " + (isError ? "text-red-500" : "text-green-600");
+      el.className = "text-xs mt-1 " + (kind === "error" ? "text-red-500" : "text-green-600");
+      if (kind === "receipt") globalThis.LHExpireReceipt?.(el);
     }
 
     async function loadProfile() {
@@ -318,7 +330,7 @@
         .update({ username: newUsername })
         .eq("id", (await supabaseClient.auth.getSession()).data.session.user.id);
 
-      statusEl("username-status", error ? "Couldn't save." : "Saved!", !!error);
+      statusEl("username-status", error ? "Couldn't save." : "Saved!", error ? "error" : "receipt");
     });
 
     document.getElementById("save-email-btn").addEventListener("click", async () => {
@@ -332,7 +344,7 @@
       statusEl(
         "email-status",
         error ? error.message : "Confirmation link sent to your new email - click it to finish the change.",
-        !!error
+        error ? "error" : "instruction"
       );
     });
 
@@ -341,7 +353,7 @@
       const newPassword = document.getElementById("new-password-input").value;
 
       if (!currentPassword || newPassword.length < 6) {
-        statusEl("password-status", "Fill in both fields (new password min 6 characters).", true);
+        statusEl("password-status", "Fill in both fields (new password min 6 characters).", "error");
         return;
       }
 
@@ -364,12 +376,12 @@
       });
 
       if (reauthError) {
-        statusEl("password-status", "Current password is incorrect.", true);
+        statusEl("password-status", "Current password is incorrect.", "error");
         return;
       }
 
       const { error } = await supabaseClient.auth.updateUser({ password: newPassword });
-      statusEl("password-status", error ? error.message : "Password updated!", !!error);
+      statusEl("password-status", error ? error.message : "Password updated!", error ? "error" : "receipt");
 
       spinner.classList.add("hidden");
       btnText.textContent = "Update password";

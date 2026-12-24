@@ -83,7 +83,7 @@
     workspace.hidden = false;
     window.LHWorkspace?.session(owner);
   }
-  async function load(message = '') {
+  async function load(receipt = '') {
     close('Checking administrator access…');
     const ticket = epoch;
     try {
@@ -104,8 +104,12 @@
       owner = id;
       today = data.today;
       render(data.term || null);
-      $('cal-status').textContent = message;
-      if (message) $('panel-term').open = true;
+      const status = $('cal-status');
+      status.textContent = receipt;
+      if (receipt) {
+        $('panel-term').open = true;
+        globalThis.LHExpireReceipt?.(status);
+      }
     } catch {
       if (epoch === ticket) close('Could not verify settings access or load the calendar.', true);
     }

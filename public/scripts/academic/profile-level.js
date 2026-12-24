@@ -20,7 +20,7 @@
     confirmation.value = '';
     apply.disabled = true;
   }
-  async function load(message = '') {
+  async function load(message = '', receipt = false) {
     const current = ++epoch;
     uid = null;
     year = null;
@@ -30,6 +30,7 @@
     $('display-level').textContent = 'Loading…';
     $('level-session-hint').textContent = 'Loading the academic session…';
     status.textContent = message;
+    if (receipt) globalThis.LHExpireReceipt?.(status);
     try {
       const identity = await supabaseClient.auth.getUser();
       const id = identity.data?.user?.id;
@@ -110,7 +111,7 @@
       const result = await supabaseClient.rpc('set_my_academic_level', args);
       if (snapshot !== epoch) return;
       if (result.error || result.data !== args.p_level) throw Error('unconfirmed');
-      await load(`Saved ${args.p_level} for ${args.p_session_year}/${args.p_session_year + 1}.`);
+      await load(`Saved ${args.p_level} for ${args.p_session_year}/${args.p_session_year + 1}.`, true);
     } catch {
       if (snapshot === epoch)
         await load('Could not confirm the change. Check your level and session before trying again.');

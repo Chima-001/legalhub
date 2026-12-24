@@ -98,6 +98,7 @@ function notice(action, message) {
     anchor.before(n);
   }
   n.textContent = message;
+  if (message) globalThis.LHExpireReceipt?.(n);
 }
 async function account(client, id) {
   const r = await client.auth.getUser();

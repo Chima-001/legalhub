@@ -263,6 +263,7 @@
         'role-status',
         `Admin access ${grant ? 'granted to' : 'revoked for'} ${r.email}. The member account is unchanged.`,
       );
+      globalThis.LHExpireReceipt?.($('role-status'));
       if (isOwner) void readRoster();
       $('role-email').focus();
     } catch (err) {

@@ -301,6 +301,7 @@ changeAdminPassBtn.addEventListener('click', async () => {
     adminPassMsg.innerHTML =
         `<span class="${res.success ? 'text-green-600' : 'text-red-600'}">${res.message}</span>`;
     if (res.success) {
+        globalThis.LHExpireReceipt?.(adminPassMsg);
         document.getElementById('oldAdminPass').value = '';
         document.getElementById('newAdminPass').value = '';
         document.getElementById('confirmAdminPass').value = '';
