@@ -22,6 +22,7 @@ for (const args of [
   ['tests/materials/review-smoke.mjs'],
   ['tests/materials/alert-smoke.mjs'],
   ['tests/materials/alert-cutover-smoke.mjs'],
+  ['tests/materials/upload-email-smoke.mjs'],
   ['tests/materials/paired-release-smoke.mjs'],
 ]) {
   const r = spawnSync(process.execPath, args, { cwd: root, stdio: 'inherit' });

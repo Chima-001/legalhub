@@ -413,6 +413,62 @@ footer span {
 #roster-status:not(:empty) { margin-top: .75rem; }
 #roster-refresh { min-height: 44px; }
 
+/* A personal preference, separate from site-wide admin tools. On/Off is also written out. */
+.personal-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .35rem 1.25rem;
+  align-items: center;
+  margin-top: clamp(1.25rem, 3vw, 2rem);
+  padding: clamp(1rem, 2.5vw, 1.6rem);
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  background: #fffefb;
+}
+.personal-setting .overline { grid-column: 1 / -1; color: #795520; }
+.personal-setting h2 { font: 500 clamp(1.25rem, 3vw, 1.65rem)/1.2 var(--serif); }
+.personal-setting .tool-hint, .personal-setting .tool-status { grid-column: 1 / -1; }
+.mail-actions { justify-self: end; }
+#upload-email-reload, #upload-email-switch { min-height: 44px; }
+#upload-email-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .35rem .5rem;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  color: var(--ink);
+  background: transparent;
+}
+#upload-email-switch[aria-disabled="true"] { cursor: progress; }
+.mail-track {
+  display: inline-flex;
+  align-items: center;
+  width: 2.65rem;
+  height: 1.6rem;
+  padding: .13rem;
+  border: 1px solid #66736e;
+  border-radius: 2rem;
+  background: #66736e;
+}
+.mail-track::after {
+  content: "";
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 1px solid white;
+  border-radius: 50%;
+  background: white;
+}
+#upload-email-switch[aria-checked="true"] .mail-track { justify-content: flex-end; background: #24594f; border-color: #24594f; }
+@media (max-width: 27rem) {
+  .personal-setting { grid-template-columns: minmax(0, 1fr); }
+  .mail-actions { justify-self: start; }
+}
+@media (forced-colors: active) {
+  .mail-track { border-color: ButtonText; }
+  .mail-track::after { background: ButtonText; border-color: ButtonText; }
+}
+
 /* Footer brand — exact match to index.html / home.css */
 footer .brand {
   color: var(--ink);

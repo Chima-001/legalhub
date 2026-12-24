@@ -72,7 +72,7 @@ export async function handleUploadAlert(request, { env, rpc, send = fetch, now =
       needsOperator = false;
     for (const admin of initial.waiting) {
       const target = await read('lh_upload_alert_claim', { p_id: id, p_admin: admin });
-      if (target?.state === 'accepted' || target?.state === 'revoked' || target?.state === 'busy') continue;
+      if (['accepted', 'revoked', 'paused', 'busy'].includes(target?.state)) continue;
       if (target?.state === 'reconcile' || target?.state === 'recipient_unavailable') {
         needsOperator = true;
         continue;
@@ -129,7 +129,11 @@ export async function handleUploadAlert(request, { env, rpc, send = fetch, now =
     }
     const final = await plan();
     if (!final || !Array.isArray(final.waiting)) throw Error();
+    // Additive contract: the installed 012 plan has no paused field. Paused is neither revoked nor accepted.
+    const paused = final.paused === undefined ? 0 : final.paused;
+    if (!Number.isSafeInteger(paused) || paused < 0) throw Error();
     const counts = {
+      ...(paused ? { paused } : {}),
       accepted: final.accepted,
       noLongerAdmin: final.revoked,
       pending: final.waiting.length,
@@ -143,7 +147,7 @@ export async function handleUploadAlert(request, { env, rpc, send = fetch, now =
             ? 'Provider acceptance not confirmed'
             : 'Another attempt may be in progress',
       });
-    if (counts.accepted + counts.noLongerAdmin !== final.total) throw Error();
+    if (counts.accepted + counts.noLongerAdmin + paused !== final.total) throw Error();
     return reply(200, counts);
   } catch {
     return reply(503, { error: 'Notification state could not be confirmed' });

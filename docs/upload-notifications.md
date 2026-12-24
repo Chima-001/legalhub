@@ -6,9 +6,35 @@ For the LegalHub project `iyeekpmutpugpmarddpa`, the capture trigger, private tr
 
 An actual pending upload was captured for two intended admins in the ledger. The prior worker returned a gateway `503 BOOT_ERROR` even on an authenticated GET that cannot send mail. Version 7 removes the runtime package import and uses the same four restricted database RPCs over the project's REST API. The same GET now returns `405 POST required`. The next scheduled attempt reached the provider but got `422 validation_error` for an invalid **From** field: a sending domain alone is not an email address. After the owner approved a complete outgoing address on the verified subdomain, only `RESEND_FROM` was corrected. A single authorized retry of that existing upload returned 200 and recorded **two distinct provider acceptances; zero waiting and zero scheduled retries for that event**. The owner separately confirmed one inbox received that earlier message; the second inbox was not checked. No test upload, new audience, second sender or ledger reset was used. Do not retry the completed event.
 
-**Current mail format:** notifier v11 is active with JWT checks. The sender is `LegalHub <configured mailbox>`; the owner updated the mailbox to `noreply@mail.clopertechnologies.me`. Both the HTML button/link and the plain-text alternative point to `https://legalhub-io.netlify.app/pages/materials.html`, not a signed PDF. The non-sending GET returned `405 POST required`; no v11 message was sent for verification. Use the next natural upload to check the new display name and link in an inbox. Do not replay the delivered event.
+**Mail format introduced in v11, retained in the active v12:** JWT verification remains on. The sender is `LegalHub <configured mailbox>`; the owner updated the mailbox to `noreply@mail.clopertechnologies.me`. Both the HTML button/link and the plain-text alternative point to `https://legalhub-io.netlify.app/pages/materials.html`, not a signed PDF. The non-sending GET returned `405 POST required`; no v11 message was sent for verification. Use the next natural upload to check the new display name and link in an inbox. Do not replay the delivered event.
 
 Supabase CLI can deploy the two local source files together. A tool that accepts one file can use the dependency-free entry from `tools/build-notification-entry.cjs`; it reads no settings or credentials. A deployment must clear a non-sending authenticated GET check as well as report ACTIVE. The operator can compare real event/target counts using `database/checks/upload-alert-health.sql`; if transport reaches the handler but there is no receipt, check the provider's private **Logs → POST /emails** for an HTTP status and error name. Never copy raw request headers, messages or addresses into Git. A 2xx/receipt is provider acceptance; the provider's delivery, bounce or suppression events come later.
+
+## v3.1 · Personal upload email (M03)
+
+**Admin workspace → My settings → Email me about new uploads** belongs to the signed-in administrator, including an ordinary admin. It starts **On** for current and newly appointed admins, even if they never open Settings. A saved **Off** stays off until that person turns it on again. **Off** stops this account’s waiting and retrying alerts. **On** starts again for new eligible uploads; it does not release a backlog. Switching has no effect on another admin, a student's upload, approval, the sender mailbox or Auth emails. A delivery attempt already in flight may finish; an accepted message cannot be recalled. If the page cannot confirm a save, **Reload setting** reads the stored value without repeating the write.
+
+**How it works.** The two personal RPCs bind the supplied account ID to `auth.uid()` and recheck admin authority. Web roles cannot read the settings table or change another account. The capture trigger snapshots the preference revision per target. A pause marks this account’s waiting targets `paused`; the worker checks the revision as well as current eligibility under the existing claim lock. An insert racing a pause/resume cannot turn an old target into new work. If all admins are off, the pending material is still captured and no provider request is scheduled. `paused` and `revoked` are not acceptances. Existing receipts, leases and provider idempotency keys stay intact. Only the actual matching lease can acknowledge an in-flight send. `paused_after_an_attempt` in the health check is a subset of paused targets: no receipt is **not** proof that mail never reached the provider.
+
+**Local review — no account or live mail needed.** From the repo root:
+
+```powershell
+npm ci --prefix tests/auth --ignore-scripts --no-audit --no-fund
+node tests/materials/upload-email-smoke.mjs
+```
+
+For the actual Settings page, also install the pinned optional browser fixture. The review opens two independent admin windows against a disposable database. Switch one off, reload, and compare it with the other. Close the browser to discard the demo. The script detects a standard Windows Edge/Chrome installation; otherwise set `LEGALHUB_TEST_CHROME` to the local executable path.
+
+```powershell
+npm ci --prefix tests/materials/browser --ignore-scripts --no-audit --no-fund
+node tests/materials/browser/upload-email.mjs --review
+```
+
+Omit `--review` for the headless keyboard, persistence, failed-save and account-switch checks. `node tools/check-pr.cjs` includes the M03 SQL/sender checks and keeps the previous notification regressions on the 012 baseline.
+
+**Live backend receipt — already installed on LegalHub.** The existing `notify-admins-on-upload` was updated in place to v12 with JWT verification on. Its non-sending GET returned `405 POST required`. Migration `013-personal-upload-email.sql` was then installed as `legalhub_personal_upload_email_settings`. The six function definitions matched the reviewed source; the preference table is private and the public setting RPCs require an authenticated caller and current admin authority. The REST API recognized the read function and denied the anonymous request. One capture trigger, one scheduled job and the same 26 earlier provider receipts remained; there were no waiting targets or saved preferences immediately after installation. No live upload, preference write, replay or test email was used. Verify inbox delivery later with a normal eligible upload.
+
+**Do not rerun 012 or 013 on this project.** Refresh the updated Settings page in a signed-in admin session; reloading a setting is a read, not an activation or a send. The hosted frontend is a separate publication step. For a different authorized environment with the matching 012 baseline, use this order: compatible worker first, then 013 once, then the Settings assets. If the UI must be rolled back, keep the compatible worker and preference enforcement in place. Never reset saved choices or replay old alerts to check a release.
 
 ## Configuration reference for restoration (not a current task)
 

@@ -12,9 +12,11 @@
     <script src="../scripts/auth/supabase-client.js"></script>
     <script src="../scripts/auth/auth-guard.js"></script>
     <script type="module" src="../scripts/academic/admin-return.mjs"></script>
+    <script defer src="../scripts/flash-receipt.js"></script>
     <script defer src="../scripts/academic/term.js"></script>
     <script defer src="../scripts/academic/admin-access.js"></script>
     <script defer src="../scripts/academic/curriculum-editor.js"></script>
+    <script defer src="../scripts/academic/upload-email.js"></script>
     <script defer src="../scripts/academic/admin-calendar.js"></script>
   </head>
   <body style="visibility: hidden">
@@ -31,6 +33,19 @@
         <p class="eyebrow">Administration <span>/</span> Settings</p>
         <h1>Admin workspace</h1>
         <p class="intro">Manage the academic calendar, curricula and courses for LegalHub.</p>
+        <section id="my-upload-email" class="personal-setting" aria-labelledby="upload-email-label" hidden>
+          <p class="overline">My settings</p>
+          <h2 id="upload-email-label">Email me about new uploads</h2>
+          <div class="mail-actions">
+            <button type="button" id="upload-email-switch" role="switch" aria-checked="false"
+              aria-labelledby="upload-email-label" aria-describedby="upload-email-hint" hidden>
+              <span class="mail-track" aria-hidden="true"></span><span id="upload-email-state" aria-hidden="true"></span>
+            </button>
+            <button type="button" id="upload-email-reload" class="secondary" hidden>Reload setting</button>
+          </div>
+          <p id="upload-email-hint" class="tool-hint">Switch on to receive and off to stop receiving email notifications on new uploads. </p>
+          <p id="upload-email-status" class="tool-status" role="status"></p>
+        </section>
         <div class="console-tools">
           <details id="panel-term" class="tool-card" name="console-tool">
             <summary>
