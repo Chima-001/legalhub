@@ -89,5 +89,24 @@ test('Sign-out or a changed identity closes the reset form',async()=>{for(const 
 test('Provider verification must still match the recovery identity before update',async()=>{const t=update({userResult:{data:{user:{id:'other-test-person'}},error:null}});t.event('PASSWORD_RECOVERY');await t.submit();assert.deepEqual(t.calls,['verify']);assert(t.visible('invalid-link'));});
 test('Successful recovery updates once, closes only the isolated session, and returns to login',async()=>{const t=update();t.event('PASSWORD_RECOVERY');await t.submit();await t.submit();assert.deepEqual(t.calls,['verify',['update',{password:fields.password}],['signOut',{scope:'local'}]]);assert(!t.visible('update-form'));assert(t.visible('verifying'));assert.match(t.nodes.verifying.textContent,/Password updated/);t.runTimer(1800);assert.equal(t.next(),'login.html');});
 test('Retryable provider failure leaves recovery available without password change',async()=>{const t=update({userResult:{data:{},error:{status:503}}});t.event('PASSWORD_RECOVERY');await t.submit();assert.deepEqual(t.calls,['verify']);assert(t.visible('update-form'));assert(t.visible('error-msg'));assert(!t.nodes['submit-btn'].disabled);});
-test('Profile distinguishes official, self-reported, pending legacy and missing numbers',()=>{const s=page('profile');const a=s.indexOf('      document.getElementById("display-name").textContent = data.full_name');const b=s.indexOf('      document.getElementById("username-input").value',a);assert(a>=0&&b>a);const fragment=s.slice(a,b);for(const [official,metadata,expected] of [['TEST-OFFICIAL',{reported_reg_number:'TEST-OTHER'},'TEST-OFFICIAL'],[null,{reported_reg_number:'  TEST-R  '},'TEST-R (self-reported)'],[null,{reg_number:'OLD-PENDING'},'OLD-PENDING (self-reported)'],[null,{},'Not provided']]){const nodes={'display-reg':{},'display-name':{}};vm.runInNewContext(fragment,{data:{reg_number:official},session:{user:{user_metadata:metadata}},document:{getElementById:id=>nodes[id]}});assert.equal(nodes['display-reg'].textContent,expected);assert.equal(nodes['display-name'].textContent,'LegalHub member');}});
+test('Profile shows the registration number without a source label; the official value still takes priority', () => {
+  const s = page('profile');
+  const a = s.indexOf('      document.getElementById("display-name").textContent = data.full_name');
+  const b = s.indexOf('      document.getElementById("username-input").value', a);
+  assert(a >= 0 && b > a);
+  const fragment = s.slice(a, b);
+  for (const [official, metadata, expected] of [
+    ['TEST-OFFICIAL', { reported_reg_number: 'TEST-OTHER' }, 'TEST-OFFICIAL'],
+    [null, { reported_reg_number: '  TEST-R  ', reg_number: 'OLD-PENDING' }, 'TEST-R'],
+    [null, { reg_number: 'OLD-PENDING' }, 'OLD-PENDING'],
+    [null, { reported_reg_number: '   ', reg_number: '  OLD-PENDING  ' }, 'OLD-PENDING'],
+    [null, { reported_reg_number: 12, reg_number: '  ' }, 'Not provided'],
+    [null, {}, 'Not provided'],
+  ]) {
+    const nodes = { 'display-reg': {}, 'display-name': {} };
+    vm.runInNewContext(fragment, { data: { reg_number: official }, session: { user: { user_metadata: metadata } }, document: { getElementById: id => nodes[id] } });
+    assert.equal(nodes['display-reg'].textContent, expected);
+    assert.equal(nodes['display-name'].textContent, 'LegalHub member');
+  }
+});
 (async()=>{for(const [name,fn] of tests){await fn();passed.push(name);console.log('PASS:',name);}console.log('Web rehearsal: '+passed.length+' scenarios passed. Mock SDK; no network.');})().catch(e=>{console.error(e);process.exitCode=1;});

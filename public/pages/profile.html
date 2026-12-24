@@ -306,8 +306,7 @@
       const meta = session.user.user_metadata || {};
       const reported = [meta.reported_reg_number, meta.reg_number]
         .find(value => typeof value === "string" && value.trim());
-      document.getElementById("display-reg").textContent = data.reg_number
-        || (reported ? `${reported.trim()} (self-reported)` : "Not provided");
+      document.getElementById("display-reg").textContent = data.reg_number || reported?.trim() || "Not provided";
       document.getElementById("username-input").value = data.username || "";
       // renderAvatar(document.getElementById("avatar-large"), data.username || data.full_name, "text-2xl w-20 h-20");
     }
