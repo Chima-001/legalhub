@@ -17,6 +17,20 @@ document.getElementById("back-link").addEventListener("click", (e) => {
     }
 });
 
+// A native #contact jump can happen while the sign-in guard still hides the body.
+// After reveal, restore that landing without moving ordinary About visits.
+const contactTarget = document.getElementById("contact");
+if (location.hash === "#contact" && contactTarget && document.getElementById("auth-page-blocker")) {
+    const afterReveal = new MutationObserver(() => {
+        if (document.getElementById("auth-page-blocker")) return;
+        afterReveal.disconnect();
+        if (location.hash !== "#contact") return;
+        contactTarget.focus({ preventScroll: true });
+        contactTarget.scrollIntoView({ behavior: "instant" });
+    });
+    afterReveal.observe(document.head, { childList: true });
+}
+
 /* =========================================
    SCROLL REVEAL
 ========================================= */
