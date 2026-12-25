@@ -87,6 +87,7 @@ test('Direct, cross-site, wrong-mount, self and credential-bearing sources do no
     'javascript:alert(0)',
     host + '/publicity/index.html',
     host + '/public/pages/login.html',
+    host + '/public/pages/admin-activity.html',
     host + '/public/pages/profile.html#access_token=private',
     host + '/public/index.html?code=private',
     'https://name@local.example/public/index.html',

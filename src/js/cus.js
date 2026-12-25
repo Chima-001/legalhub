@@ -36,6 +36,7 @@ const firebaseConfig = {
         let allCases = [];
         let unsubscribeCases = null;
         let isAdminLoggedIn = false;
+        document.addEventListener('lh:directors-closed', () => { isAdminLoggedIn = false; });
         let dataLoaded = false;
 
         // User saved dashboard (localStorage)
@@ -241,8 +242,11 @@ const firebaseConfig = {
         const submitNewCase = document.getElementById('submitAdminNewCase');
 
         async function handleAdminLogin() {
+            const grant = window.LHCaseGrant?.();
+            if (!grant) return;
             const pwd = adminPasswordInput.value;
             const res = await verifyAdminPassword(pwd);
+            if (grant !== window.LHCaseGrant()) return;
             if (res.success) {
                 adminLoginDiv.classList.add('hidden');
                 adminDashboardDiv.classList.remove('hidden');

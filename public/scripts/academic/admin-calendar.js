@@ -84,21 +84,23 @@
     window.LHWorkspace?.session(owner);
   }
   async function load(receipt = '') {
-    close('Checking administrator access…');
+    close('Opening LegalHub…');
     const ticket = epoch;
     try {
       const identity = await supabaseClient.auth.getUser();
       if (epoch !== ticket) return;
       const id = identity.data?.user?.id;
       if (identity.error || !id) {
-        close('Sign in to continue.');
+        close('');
+        window.LHPrivateHome?.();
         return;
       }
       const { data, error } = await supabaseClient.rpc('get_academic_calendar');
       if (epoch !== ticket) return;
       if (error || !T.validCalendar(data)) throw Error();
       if (data.can_manage !== true) {
-        close('This page is available only to LegalHub administrators.');
+        close('');
+        window.LHPrivateHome?.();
         return;
       }
       owner = id;
@@ -153,7 +155,8 @@
       });
       if (epoch !== ticket) return;
       if (result.error?.code === '42501') {
-        close('Administrator access is no longer available.');
+        close('');
+        window.LHPrivateHome?.();
         return;
       }
       if (result.error?.code === '40001') {
@@ -181,7 +184,7 @@
   supabaseClient.auth.onAuthStateChange((event, s) => {
     if (event === 'SIGNED_OUT') close('Your session ended.');
     if (event === 'SIGNED_IN' && (!owner || s?.user?.id !== owner)) {
-      close('Checking administrator access…');
+      close('Opening LegalHub…');
       setTimeout(() => void load(), 0);
     }
   });
@@ -195,7 +198,8 @@
       if (epoch !== ticket || locked) return;
       if (error || !T.validCalendar(data)) throw Error();
       if (data.can_manage !== true) {
-        close('Administrator access is no longer available.');
+        close('');
+        window.LHPrivateHome?.();
         return;
       }
       if ((data.term?.revision || 0) !== revision()) {

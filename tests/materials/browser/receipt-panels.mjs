@@ -8,7 +8,8 @@ export async function panelReceipts({ p, go }) {
     const f = window.noticeFixture = { level: '200L', path: null, calendar: null, curricula: [
       { id: other, name: 'Fixture core', description: '', count: 0, revision: 1 },
     ] };
-    const user = { id, email: 'reader@example.invalid' }, ok = data => ({ data, error: null });
+    if (location.origin === 'https://fixture.invalid') localStorage.setItem('legalhub_login_time', String(Date.now()));
+    const user = { id, email: 'reader@example.invalid', email_confirmed_at:'2026-01-01T00:00:00Z' }, ok = data => ({ data, error: null });
     window.confirm = () => true;
     window.receiptSDK = {
       auth: { getUser: async () => ok({ user }), getSession: async () => ok({ session: { user } }),

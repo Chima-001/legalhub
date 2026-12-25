@@ -152,12 +152,8 @@
     if (!user) return;
     viewerId = user.id;
 
-    const [role, level] = await Promise.allSettled([
-      supabaseClient.from('users').select('is_admin').eq('id', user.id).single(),
-      supabaseClient.rpc('get_effective_level', { p_uid: user.id })
-    ]);
-    isAdmin = role.status === 'fulfilled' && !role.value.error && role.value.data?.is_admin === true;
-    const profileLevel = level.status === 'fulfilled' && !level.value.error ? level.value.data : null;
+    const level = await supabaseClient.rpc('get_effective_level', { p_uid: user.id });
+    const profileLevel = !level.error ? level.data : null;
     if (acceptProfileLevel && ['100L', '200L', '300L', '400L', '500L'].includes(profileLevel)) {
       selectedLevel = profileLevel;
       if (unscopedEntry) selectedSemester = 'first';
@@ -511,6 +507,18 @@
     note.textContent = 'Course list temporarily unavailable. Filters from approved materials are still available.';
     host.after(note);
   });
+  let moderator = null, menuEpoch = 0;
+  globalThis.LHRoleView?.watch({ change(id) {
+    if (moderator === id) return;
+    moderator = id;
+    ++menuEpoch;
+    isAdmin = !!id;
+    if (!isAdmin) {
+      document.querySelector('dialog.lh-review[open]')?.close();
+      document.getElementById('lh-moderation-result')?.remove();
+    }
+    if (libraryState === 'ready') render();
+  }});
   loadUserFilters().catch(explainMissingDefault).then(() => {
     updateCourseFilters();
     return loadApprovedMaterials();
@@ -579,14 +587,15 @@
       case 'download': await window.downloadPDF(book.url,book.materialName);break;
       case 'share': await window.shareMaterial(book.materialId,book.materialName);break;
       case 'delete':
-        if(!isAdmin||!viewerId)return;
+        if(!isAdmin||!moderator)return;
+        const actor = moderator, ticket = menuEpoch, visible = () => ticket === menuEpoch && moderator === actor;
         try {
           const {reviewMaterial}=await import('./materials/review.mjs');
-          if(await reviewMaterial(supabaseClient,{actor:viewerId,item:book.reviewItem,action:'delete'})){
+          if(visible() && await reviewMaterial(supabaseClient,{actor,item:book.reviewItem,action:'delete',visible}) && visible()){
             coverCache.delete(book.materialId);
             books=books.filter(b=>b.materialId!==book.materialId);updateCourseFilters();
           }
-        }catch(error){alert(error.message||'Could not review the material. Reload to try again.');}
+        }catch(error){if(visible())alert(error.message||'Could not review the material. Reload to try again.');}
         break;
     }
   });

@@ -25,10 +25,13 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../scripts/auth/supabase-client.js"></script>
   <script src="../scripts/auth/auth-guard.js"></script>
+  <script src="../scripts/auth/role-view.js"></script>
   <style>
     body {
       visibility: hidden;
     }
+
+    [data-moderation][hidden] { display: none !important; }
 
     .admin-material-card {
       border: 1px solid #e5e7eb;
@@ -52,7 +55,7 @@
     <div class="flex items-center justify-between mb-4">
       <a href="#" id="back-link" class="text-sm text-[#c98a1f] hover:underline">&larr; Back</a>
       <div class="flex items-center gap-3">
-        <span id="admin-badge"
+        <span id="admin-badge" data-moderation hidden
           class="hidden text-xs px-3 py-1 rounded-full bg-[#c98a1f]/10 text-[#c98a1f] font-semibold">Admin</span>
         <a href="profile.html">
           <div id="header-avatar"
@@ -119,7 +122,7 @@
     </div>
 
     <!-- Admin panel (only shown/loaded for actual admins, gated server-side by RLS, not just hidden in the UI) -->
-    <div id="admin-panel" class="hidden bg-white rounded-2xl border border-gray-200 p-4 mb-6">
+    <div id="admin-panel" data-moderation hidden class="hidden bg-white rounded-2xl border border-gray-200 p-4 mb-6">
       <h2 class="text-sm font-bold text-gray-700 mb-1">Admin materials</h2>
       <p class="text-xs text-gray-400 mb-3">Review uploads and correct their details before publishing.</p>
       <div id="pending-list" class="space-y-3"></div>
@@ -141,7 +144,7 @@
   <script src="../scripts/avatar.js"></script>
   <script>
     let currentUserId = null;
-    let isAdmin = false;
+    let isAdmin = false, moderationEpoch = 0;
 
     document.getElementById("back-link").addEventListener("click", (e) => {
       e.preventDefault();
@@ -215,10 +218,22 @@
       const { data: { session } } = await supabaseClient.auth.getSession();
       if (!session) return;
       currentUserId = session.user.id;
+      globalThis.LHRoleView?.watch({ change(id) {
+        ++moderationEpoch;
+        isAdmin = !!id && id === currentUserId;
+        for (const el of document.querySelectorAll('[data-moderation]')) {
+          el.hidden = !isAdmin;
+          el.classList.toggle('hidden', !isAdmin);
+        }
+        if (isAdmin) { void loadPending(); return; }
+        document.querySelector('dialog.lh-review[open]')?.close();
+        document.getElementById('pending-list').replaceChildren();
+        document.getElementById('lh-moderation-result')?.remove();
+      }});
 
       const { data: userRow, error: userError } = await supabaseClient
         .from("users")
-        .select("username, full_name, is_admin, avatar_path")
+        .select("username, full_name, avatar_path")
         .eq("id", currentUserId)
         .single();
 
@@ -230,28 +245,24 @@
         } else {
           renderAvatar(headerAvatar, userRow.username || userRow.full_name);
         }
-        isAdmin = !!userRow.is_admin;
       }
 
       if (userError && noticeVersion === 0) {
         showUploadNotice(`Could not load your profile: ${errorMessage(userError, "profile unavailable")}`, "error");
       }
 
-      if (isAdmin) {
-        document.getElementById("admin-badge").classList.remove("hidden");
-        document.getElementById("admin-panel").classList.remove("hidden");
-        loadPending();
-      }
-
     }
 
     async function loadPending() {
+      if (!isAdmin) return;
+      const ticket = moderationEpoch, visible = () => ticket === moderationEpoch && isAdmin;
       const { data, error } = await supabaseClient
         .from("materials")
         .select("id, file_name, material_name, course, level, semester, status, storage_path, uploaded_at")
         .eq("status", "pending")
         .order("uploaded_at", { ascending: true });
 
+      if (!visible()) return;
       const list = document.getElementById("pending-list");
       if (error) {
         list.innerHTML = `<p class="text-xs text-red-500">Could not load materials: ${escapeHtml(errorMessage(error, "database request failed"))}</p>`;
@@ -300,10 +311,10 @@
       async function moderate(id,action,values=null) {
         const item = data.find(m => m.id === id);
         const note = document.querySelector(`[data-admin-status="${id}"]`);
-        if (!item || !note || !isAdmin) return;
+        if (!item || !note || !visible()) return;
         try {
           const {reviewMaterial} = await import('../scripts/materials/review.mjs');
-          if (await reviewMaterial(supabaseClient, {actor:currentUserId,item,action,values})) {
+          if (visible() && await reviewMaterial(supabaseClient, {actor:currentUserId,item,action,values,visible}) && visible()) {
             await loadPending();
           }
         } catch (error) { note.setAttribute('role','status'); note.textContent=error.message || 'Unable to review this material. Reload and try again.'; }
@@ -327,7 +338,7 @@
         const { data: signed } = await supabaseClient.functions.invoke("r2-presign", {
           body: { action: "download", key: item.storage_path },
         });
-        if (signed?.downloadUrl) window.open(signed.downloadUrl, "_blank", "noopener,noreferrer");
+        if (visible() && signed?.downloadUrl) window.open(signed.downloadUrl, "_blank", "noopener,noreferrer");
       }));
       document.querySelectorAll("[data-field=level]").forEach(select => select.addEventListener("change", () => {
         const row = select.closest("[data-admin-material]");

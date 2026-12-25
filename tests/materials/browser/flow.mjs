@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { alertFixture, uid } from '../alert-fixture.mjs';
 import { panelReceipts } from './receipt-panels.mjs';
+import { checkCaseControls } from './case-visibility.mjs';
 const lab = ['--practice', '--practice-smoke'].includes(process.argv[2]),
   headed = process.argv[2] === '--practice';
 const exe =
@@ -76,6 +77,7 @@ async function call(who, op, p) {
       };
       return dbCall(p.name, keys[p.name], p.args || {});
     }
+    if (p.name === 'lh_admin_capabilities') return dbCall(p.name, [], {});
     if (p.name === 'get_effective_level') return { data: '100L' };
     if (p.name !== 'lh_course_list') throw Error('Unknown web RPC');
     return dbCall(p.name, ops[p.name], p.args);
@@ -189,8 +191,9 @@ async function visit(who, mount, width) {
   await ctx.exposeBinding('localOnly', (_, op, p) => isolated(() => call(who, op, p)));
   await ctx.addInitScript(
     ({ id, lab, role }) => {
-      const user = { id },
+      const user = { id, email_confirmed_at: '2026-01-01T00:00:00Z' },
         session = { user };
+      if (location.origin === 'https://fixture.invalid') localStorage.setItem('legalhub_login_time', String(Date.now()));
       window.localUI = {};
       if (lab)
         document.addEventListener('DOMContentLoaded', () => {
@@ -508,9 +511,9 @@ async function automatedFlow() {
     await query('UPDATE public.users SET is_admin=false WHERE id=$1', [uid(2)]);
   });
   await finish();
-  await row(first)
-    .getByText(/Current administrator access/)
-    .waitFor();
+  await a.locator('#admin-panel').waitFor({ state:'hidden' });
+  assert.equal(await a.locator('[data-admin-material]').count(),0);
+  assert(await a.locator('#admin-badge').isHidden());
   assert.equal((await state(first)).status, 'pending');
   await isolated(async () => {
     await as(0);
@@ -620,6 +623,13 @@ async function automatedFlow() {
     await dlg.waitFor();
   };
   await del();
+  const setRole = on => isolated(async () => {await as(0);await query('UPDATE public.users SET is_admin=$1 WHERE id=$2',[on,uid(2)]);});
+  await setRole(false);await a.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await dlg.waitFor({state:'hidden'});
+  assert.equal(await book.locator('[data-book-action=menu],[data-book-action=delete]').count(),0);
+  assert(await book.getByRole('button',{name:'Share material'}).isVisible());assert(await state(first));
+  await setRole(true);await a.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await del();
   assert.equal(await dlg.locator('input').count(), 0);
   await cancel.click();
   assert.equal((await state(first)).status, 'approved');
@@ -641,6 +651,7 @@ async function automatedFlow() {
     await as(0);
     assert.equal(await scalar('select count(*)::int from lh_mail_transport.fake_requests'), 2);
   });
+  await checkCaseControls({browser,uid,role:who=>isolated(async()=>{await as(who);return await scalar('SELECT public.lh_admin_capabilities()');})});
   await panelReceipts(admin);
   assert.deepEqual(errors, []);
   assert.deepEqual(foreign, []);

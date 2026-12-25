@@ -122,7 +122,7 @@ function checkValues(v) {
 }
 export async function reviewMaterial(
   client,
-  { actor, item, action, values = null },
+  { actor, item, action, values = null, visible = () => true },
   confirmAction = yesOrNo,
 ) {
   if (busy) return false;
@@ -147,8 +147,10 @@ export async function reviewMaterial(
       return false;
     await account(client, actor);
     const me = await client.from('users').select('id,is_admin').eq('id', actor).maybeSingle();
-    if (me.error || me.data?.id !== actor || me.data.is_admin !== true)
+    if (me.error || me.data?.id !== actor || me.data.is_admin !== true) {
+      if (typeof document !== 'undefined') document.dispatchEvent(new Event('lh:role-check'));
       throw Error('Current administrator access could not be confirmed. Nothing was requested.');
+    }
     const current = await client
       .from('materials')
       .select([...fields, 'uploaded_by'].join(','))
@@ -195,7 +197,7 @@ export async function reviewMaterial(
       edit: 'Details saved for',
       delete: 'Removed from the Library',
     };
-    notice(action, `${completed[action]}: ${update?.material_name || title}.`);
+    if (visible()) notice(action, `${completed[action]}: ${update?.material_name || title}.`);
     return true;
   } finally {
     busy = false;

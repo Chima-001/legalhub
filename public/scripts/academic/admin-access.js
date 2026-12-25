@@ -99,6 +99,7 @@
     try {
       const { data, error } = await supabaseClient.rpc('lh_admin_capabilities');
       if (t !== capSeq || !current(e)) return;
+      if (!error && data?.admin === false) { window.LHPrivateHome?.(); return; }
       if (error || data?.admin !== true || typeof data.roles !== 'boolean') throw Error();
       manageRoles = data.roles;
       roles.hidden = !manageRoles;

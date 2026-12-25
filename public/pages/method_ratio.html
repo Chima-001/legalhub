@@ -32,6 +32,9 @@
     <script src="../scripts/auth/auth-guard.js"></script>
     <link rel="stylesheet" href="../styles/password-visibility.css">
     <script defer src="../scripts/password-visibility.js"></script>
+    <style>[data-case-private][hidden] { display: none !important; } #mobileMenuBtn { min-width: 44px; min-height: 44px; }</style>
+    <script src="../scripts/auth/role-view.js"></script>
+    <script defer src="../scripts/auth/case-controls.js"></script>
 </head>
 
 <body>
@@ -60,13 +63,13 @@
                     class="nav-link text-white/80 hover:text-white text-sm font-medium">Past Questions</a>
                 <button id="navDashboardBtn"
                     class="nav-link text-white/80 hover:text-white text-sm font-medium">slides</button>
-                <button id="adminPanelBtn"
+                <button id="adminPanelBtn" data-case-private hidden
                     class="bg-white/10 hover:bg-white/20 backdrop-blur-sm rounded-full px-4 py-1.5 text-xs font-semibold text-white border border-white/20 flex items-center gap-2">Directors</button>
             </div>
-            <button id="mobileMenuBtn" class="md:hidden text-white/80 text-2xl"><i class="fa fa-bars"></i></button>
+            <button id="mobileMenuBtn" data-case-private hidden aria-label="Directors menu" aria-expanded="false" aria-controls="mobileMenu" class="md:hidden text-white/80 text-2xl"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
         </div>
-        <div id="mobileMenu" class="md:hidden hidden flex-col mt-4 pt-3 border-t border-white/10 space-y-3 pb-2">
-            <button id="mobileAdminBtn"
+        <div id="mobileMenu" data-case-private hidden class="md:hidden hidden flex-col mt-4 pt-3 border-t border-white/10 space-y-3 pb-2">
+            <button id="mobileAdminBtn" data-case-private hidden
                 class="bg-white/10 w-full backdrop-blur-sm rounded-full px-4 py-2 text-xs font-semibold text-white border border-white/20"><i
                     class="fa fa-gavel"></i>Directors</button>
         </div>
@@ -183,7 +186,7 @@
         </div>
     </div>
     <!-- admin modal (original) -->
-    <div id="adminModal"
+    <div id="adminModal" data-case-private hidden
         class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 hidden">
         <div class="bg-white rounded-2xl max-w-5xl w-full mx-4 max-h-[90vh] overflow-y-auto shadow-2xl">
             <div class="bg-blue-900 text-white px-6 py-4 rounded-t-2xl flex justify-between items-center sticky top-0">

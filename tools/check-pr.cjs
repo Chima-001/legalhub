@@ -13,6 +13,7 @@ const groups = [
   ['Owner and delegated authority', ['tests/admin/authority-smoke.mjs']],
   ['Curricula, course links and archive/delete', ['tests/admin/curricula-smoke.mjs']],
   ['Owner-private admin email list', ['tests/admin/owner-emails-smoke.mjs']],
+  ['Private administrator activity history', ['tests/admin/activity-smoke.mjs']],
 ];
 const missing = groups.flatMap(([, args]) =>
   args.filter((s) => s.startsWith('tests/') && !fs.existsSync(path.join(root, s))),

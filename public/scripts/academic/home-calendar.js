@@ -30,7 +30,7 @@
     $('term-fill').style.width = '0%';
   }
   async function refresh() {
-    if (busy || document.hidden) return;
+    if (busy || document.hidden || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
     const current = epoch;
     busy = true;
     try {
@@ -73,7 +73,13 @@
     empty('Loading the academic calendar…');
     if (event === 'SIGNED_IN') setTimeout(refresh, 0);
   });
+  function concealLink() { ++epoch; busy = false; link.hidden = true; }
+  window.addEventListener('pagehide', concealLink);
+  window.addEventListener('offline', concealLink);
+  window.addEventListener('online', refresh);
+  window.addEventListener('focus', refresh);
   document.addEventListener('visibilitychange', () => {
+    concealLink();
     if (!document.hidden) void refresh();
   });
   window.addEventListener('pageshow', (e) => {

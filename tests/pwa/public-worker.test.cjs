@@ -170,6 +170,8 @@ test('Private pages, GET queries, auth headers, cross-origin, ranges, signed res
     'pages/semester.html?level=300L',
     'pages/materials.html',
     'pages/admin-settings.html',
+    'pages/admin-activity.html',
+    'rest/v1/rpc/lh_admin_activity',
     'pages/login.html',
     'pages/confirmed.html?code=fixture',
     'pages/update-password.html',

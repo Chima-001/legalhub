@@ -99,6 +99,33 @@ main {
   gap: 0.65rem;
   color: #775324;
 }
+/* A single text utility, not a disclosure, tab or card. Its parent is the existing admin gate. */
+.workspace-topline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .15rem .85rem;
+}
+.workspace-topline .workspace-context { display: inline-flex; align-items: center; gap: .65rem; color: inherit; }
+.workspace-context b { color: #9c9584; font-weight: inherit; }
+.history-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  margin-inline-start: auto;
+  min-block-size: 44px;
+  color: #28494c;
+  font: 650 clamp(.82rem, 1.2vw, .93rem)/1.3 var(--sans);
+  text-decoration: none;
+}
+.history-shortcut svg { flex: none; }
+.history-shortcut span { text-decoration: underline; text-decoration-color: #96aaa4; text-underline-offset: .24em; }
+.history-shortcut:hover span, .history-shortcut:focus-visible span { text-decoration-color: currentColor; }
+@media (max-width: 28rem) {
+  .workspace-topline .workspace-context { display: none; }
+  .workspace-topline .eyebrow::before { width: 1rem; }
+}
 .eyebrow::before {
   content: '';
   width: 1.8rem;

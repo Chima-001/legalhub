@@ -29,7 +29,7 @@ function isolated(fn) { const job = serial.then(fn); serial = job.catch(() => {}
 async function session(n, width) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, serviceWorkers: 'block' });
   const s = { who: n, loseReply: false, hold: null, entered: null, reads: 0 };
-  await ctx.exposeBinding('fixtureUser', () => s.who ? { id: uid(s.who) } : null);
+  await ctx.exposeBinding('fixtureUser', () => s.who ? { id: uid(s.who), email_confirmed_at:'2026-01-01T00:00:00Z' } : null);
   await ctx.exposeBinding('fixtureRpc', async (_, name, args = {}) => {
     if (!localRPCs.has(name)) throw Error('Not a personal settings operation');
     const who = s.who, keys = localRPCs.get(name);
@@ -46,24 +46,27 @@ async function session(n, width) {
     return result;
   });
   await ctx.addInitScript(({ review, n }) => {
-    let authChanged;
+    const events=new Set();
+    if(location.origin==='https://fixture.invalid') localStorage.setItem('legalhub_login_time',String(Date.now()));
     window.supabaseClient = {
       auth: { getUser: async () => ({ data: { user: await window.fixtureUser() } }),
-        onAuthStateChange(cb) { authChanged = cb; } },
+        getSession: async()=>{const user=await window.fixtureUser(); return {data:{session:user ? {user} : null}};},
+        onAuthStateChange(cb) { events.add(cb); } },
       rpc: async (name, args) => {
         const result = await window.fixtureRpc(name, args);
         if (result.lateFixtureReply) setTimeout(() => { window.fixtureSettled = true; }, 0);
         return result;
       },
     };
-    window.fixtureSessionEvent = (event, user) => authChanged(event, user ? { user } : null);
+    window.fixtureSessionEvent = (event, user) => { for (const cb of events) cb(event,user ? {user} : null); };
     if (review) document.addEventListener('DOMContentLoaded', () => {
       document.title = 'Local review · Admin ' + n;
       const notice = document.createElement('p');
       notice.textContent = `Local review · Admin ${n}. Only the email switch is active. No real mail is sent.`;
       notice.style.cssText = 'padding:.6rem 1rem;background:#18232f;color:white;text-align:center';
       document.body.prepend(notice);
-      document.querySelector('.console-tools').inert = true;
+      const lock=()=>document.querySelectorAll('.console-tools,.history-shortcut').forEach(el=>{ el.inert=true; });
+      lock(); new MutationObserver(lock).observe(document.body,{childList:true,subtree:true}); // This separate practice window only reviews the personal switch.
     });
   }, { review, n });
   await ctx.route('**/*', async (route) => {
@@ -74,8 +77,9 @@ async function session(n, width) {
       if (u.origin === origin && u.pathname.startsWith('/public/')) {
         const rel = u.pathname.slice('/public/'.length);
         if (rel === 'scripts/auth/supabase-client.js') return js('');
+        if (rel === 'index.html') return route.fulfill({contentType:'text/html',body:'<title>LegalHub</title><h1>Home</h1>'});
         if (rel === 'scripts/auth/auth-guard.js') return js("document.addEventListener('DOMContentLoaded',()=>document.body.style.visibility='visible')");
-        if (/^(?:pages\/admin-settings\.html|styles\/admin-settings\.css|scripts\/flash-receipt\.js|scripts\/academic\/[\w-]+\.m?js|assets\/images\/[\w-]+\.svg)$/.test(rel)) {
+        if (/^(?:pages\/admin-settings\.html|styles\/admin-settings\.css|scripts\/(?:flash-receipt|auth\/(?:role-view|private-page))\.m?js|scripts\/academic\/[\w-]+\.m?js|assets\/images\/[\w-]+\.svg)$/.test(rel)) {
           const mime = { html: 'text/html', css: 'text/css', svg: 'image/svg+xml' }[rel.split('.').pop()] || 'application/javascript';
           return route.fulfill({ contentType: mime, body: fs.readFileSync(path.join(root, rel)) });
         }
@@ -155,17 +159,15 @@ try {
     await b.p.clock.fastForward(7000); // A delayed write is not a receipt.
     assert.equal(await status.innerText(), 'Saving your setting…');
     b.who = 0; await b.p.evaluate(() => window.fixtureSessionEvent('SIGNED_OUT', null));
-    assert.equal(await b.sw.count(), 0);
-    b.who = 1; await b.p.evaluate((id) => window.fixtureSessionEvent('SIGNED_IN', { id }), uid(1));
-    await b.check(true); release();
-    // Flush the old response through the page before checking the new actor's DOM.
-    await b.p.waitForFunction(() => window.fixtureSettled === true);
-    await b.check(true);
+    release();
+    await b.p.waitForURL('**/public/index.html'); assert.equal(await b.sw.count(),0);
+    // The old write completed for its original actor, not the independent admin on the other page.
+    await a.p.reload(); await a.check(true);
     const member = await session(3, 320);
-    await member.p.getByText('This page is available only to LegalHub administrators.').waitFor();
+    await member.p.waitForURL('**/public/index.html');
     assert.equal(await member.sw.count(), 0); assert.equal(member.reads, 0);
     assert.deepEqual(errors, []); assert.deepEqual(foreign, []);
-    console.log('PASS sign-out/account switch discards a late save; member gate shows no switch and makes no settings read.');
+    console.log('PASS sign-out during a late save goes Home; other admin unaffected. Direct member visit goes Home with no switch or settings read.');
   }
 } finally {
   await browser.close(); await f.db.close();

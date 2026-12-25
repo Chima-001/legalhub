@@ -1,6 +1,7 @@
 // The wordmark is Home. Back only uses a real same-site source, never a caller-supplied return URL.
 const accountPages = new Set([
   'admin-settings',
+  'admin-activity',
   'login',
   'signup',
   'forgot-password',

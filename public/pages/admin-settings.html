@@ -4,22 +4,37 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="robots" content="noindex,nofollow" />
-    <meta name="referrer" content="same-origin" />
-    <title>Admin workspace · LegalHub</title>
+    <meta name="referrer" content="no-referrer" />
+    <title>LegalHub</title>
+    <style>[hidden] { display: none !important; }</style>
+    <script>
+      // A pretty-URL host may keep a trailing slash. Resolve assets against the page, not a fake directory.
+      if (location.pathname.endsWith('/')) {
+        const base = document.createElement('base');
+        base.href = location.origin + location.pathname.replace(/\/+$/, '');
+        document.head.append(base);
+      }
+    </script>
     <link rel="icon" href="../assets/images/favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="../styles/admin-settings.css" />
+    <link data-view-css="../styles/admin-settings.css" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="../scripts/auth/supabase-client.js"></script>
-    <script src="../scripts/auth/auth-guard.js"></script>
-    <script type="module" src="../scripts/academic/admin-return.mjs"></script>
-    <script defer src="../scripts/flash-receipt.js"></script>
-    <script defer src="../scripts/academic/term.js"></script>
-    <script defer src="../scripts/academic/admin-access.js"></script>
-    <script defer src="../scripts/academic/curriculum-editor.js"></script>
-    <script defer src="../scripts/academic/upload-email.js"></script>
-    <script defer src="../scripts/academic/admin-calendar.js"></script>
+    <script type="module">
+      import(new URL('../scripts/auth/private-page.mjs', document.baseURI).href)
+        .catch(() => location.replace(new URL('../index.html', document.baseURI).href));
+    </script>
+    <noscript><meta http-equiv="refresh" content="0;url=../index.html" /></noscript>
+    <script type="application/x-legalhub-view" data-module data-view-src="../scripts/academic/admin-return.mjs"></script>
+    <script type="application/x-legalhub-view" data-view-src="../scripts/flash-receipt.js"></script>
+    <script type="application/x-legalhub-view" data-view-src="../scripts/academic/term.js"></script>
+    <script type="application/x-legalhub-view" data-view-src="../scripts/academic/admin-access.js"></script>
+    <script type="application/x-legalhub-view" data-view-src="../scripts/academic/curriculum-editor.js"></script>
+    <script type="application/x-legalhub-view" data-view-src="../scripts/academic/upload-email.js"></script>
+    <script type="application/x-legalhub-view" data-view-src="../scripts/academic/admin-calendar.js"></script>
   </head>
-  <body style="visibility: hidden">
+  <body>
+    <p id="private-offline" hidden>You’re offline. Reconnect or <a href="../index.html">return to LegalHub</a>.</p>
+    <div id="private-view" hidden inert></div>
+    <template id="private-template">
     <header class="mast">
       <a class="brand" href="../index.html"
         ><span class="monogram" aria-hidden="true">LH</span>LegalHub</a
@@ -27,10 +42,18 @@
         title="There is no previous LegalHub page to return to.">← Back</a>
     </header>
     <main>
-      <div id="settings-gate" class="gate" role="status">Checking administrator access…</div>
+      <div id="settings-gate" class="gate" role="status">Opening LegalHub…</div>
       <button id="gate-retry" class="secondary" type="button" hidden>Try again</button>
       <div id="settings-workspace" hidden>
-        <p class="eyebrow">Administration <span>/</span> Settings</p>
+        <header class="workspace-topline">
+          <p class="eyebrow">Administration <span class="workspace-context"><b aria-hidden="true">/</b> Settings</span></p>
+          <a class="history-shortcut" href="admin-activity.html">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M3.5 10a8.5 8.5 0 1 1 .7 6.3M3 4.5v5.8h5.8M12 7.4v5l3.3 1.9" />
+            </svg>
+            <span>Activity history</span>
+          </a>
+        </header>
         <h1>Admin workspace</h1>
         <p class="intro">Manage the academic calendar, curricula and courses for LegalHub.</p>
         <section id="my-upload-email" class="personal-setting" aria-labelledby="upload-email-label" hidden>
@@ -334,5 +357,6 @@
         <img src="../assets/images/cloper-logo.svg" width="220" height="32" alt="Cloper Technologies" />
       </a>
     </footer>
+    </template>
   </body>
 </html>
