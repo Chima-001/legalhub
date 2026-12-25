@@ -209,7 +209,7 @@ test('Manual reset while profile lookup is pending wins; no-semester, invalid se
 test('Loading and unavailable library states are not presented as zero matching books', async () => {
   const { get, release } = open('?level=500L&semester=second', { hold: true, down: true });
   await turn();
-  assert.equal(get('bookGrid').children[0].textContent, 'Loading approved materials…');
+  assert.equal(get('bookGrid').children[0].textContent, 'Loading materials…');
   release();
   await turn();
   assert.match(get('bookGrid').children[0].textContent, /temporarily unavailable/);

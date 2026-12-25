@@ -338,7 +338,7 @@
       const message = document.createElement('p');
       message.className = 'empty-state';
       message.setAttribute('role', 'status');
-      message.textContent = libraryState === 'loading' ? 'Loading approved materials…' : 'Library temporarily unavailable. Please try again.';
+      message.textContent = libraryState === 'loading' ? 'Loading materials…' : 'Library temporarily unavailable. Please try again.';
       grid.replaceChildren(message);
       return;
     }
