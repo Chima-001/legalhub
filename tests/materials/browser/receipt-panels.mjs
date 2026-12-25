@@ -74,7 +74,7 @@ export async function panelReceipts({ p, go }) {
   await el('role-review').click(); await read('role-status', /Account reviewed/); await p.clock.fastForward(8000);
   assert.match(await el('role-status').innerText(), /No permissions changed/);
   await confirm('role', 'role-apply'); await expires('role-status', /granted to/);
-  await el('panel-courses').locator('summary').click(); await fill('course-name', 'Practice'); await fill('course-units','3');
+  await el('panel-courses').locator(':scope > summary').click(); await fill('course-name', 'Practice'); await fill('course-units','3');
   await el('course-curriculum').selectOption({ label: 'Fixture core' });
   await confirm('course', 'course-save'); await expires('course-status', /Course added: Practice/);
   assert.match(await el('course-pick').locator('option:checked').innerText(),/3 units/);

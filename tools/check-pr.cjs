@@ -5,6 +5,7 @@ const { spawnSync } = require('node:child_process'),
   fs = require('node:fs');
 const root = path.resolve(__dirname, '..');
 const groups = [
+  ['Course resources, destinations and visibility', ['tests/admin/course-resources-smoke.mjs']],
   ['Optional course units', ['tests/admin/course-units-smoke.mjs']],
   ['Course flashcards and safe retirement', ['tests/admin/flashcards-smoke.mjs']],
   ['Shared session policy', ['--test','tests/auth/session-policy.test.cjs']],

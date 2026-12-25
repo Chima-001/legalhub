@@ -605,3 +605,26 @@ footer span {
   .admin-footer .footer-credit > span { font-size: .75rem; line-height: 1.3; font-weight: 500; }
   .admin-footer .footer-credit img { width: clamp(8.25rem, 38vw, 9.6rem); max-width: 100%; }
 }
+
+/* Course shortcuts share the directory selection; publishing them is a separate form. */
+#course-form,.resource-panel form{border:0;border-radius:0;background:none;padding:0;display:grid;gap:.9rem}
+.resource-panel{min-width:0;border:1px solid var(--line);border-radius:.65rem;background:#f8faf7}
+.resource-panel>summary{justify-content:space-between;min-height:3.5rem;padding:.8rem 1rem}
+.resource-panel>summary strong,.resource-panel>summary small{display:block}
+.resource-panel>summary small,.resource-help{font-size:.85rem;color:var(--muted)}
+.resource-panel[open] .resource-caret{transform:rotate(180deg)}
+.resource-body{display:grid;gap:.75rem;padding:.9rem 1rem 1.1rem;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.resource-body p,.resource-body h3{margin:0}.resource-body h3{font:600 1.18rem/1.3 var(--serif)}
+.resource-list{list-style:none;padding:0;margin:0;display:grid;gap:.3rem}
+.resource-list button{width:100%;min-height:44px;display:flex;align-items:baseline;gap:.6rem;text-align:start;border:1px solid var(--line);border-radius:.4rem;background:#fff;color:var(--ink);padding:.5rem .65rem;font:inherit;overflow-wrap:anywhere}
+.resource-list button[aria-pressed=true]{border-color:#466b69;background:#e9f1ee}
+.resource-list .resource-index{flex:none;color:var(--muted);font:600 .74rem/1.5 ui-monospace,monospace}
+.resource-panel form{padding-block:1rem;border-block:1px solid var(--line)}
+.resource-panel .resource-check{display:flex;align-items:center;gap:.6rem;min-height:36px}.resource-check input{width:1.1rem;min-height:0;height:1.1rem;flex:none;margin:0}
+.resource-ops{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem .9rem}.resource-ops button,.resource-body>.secondary{min-height:44px;justify-self:start}
+.resource-ops #resource-remove{color:#773737}.resource-body .tool-status:empty{display:none}
+.resource-body .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* WebKit can count the native option text in page overflow even when the select itself fits. */
+#panel-courses label:has(>select){min-width:0;overflow:hidden;padding:2px}
+#panel-courses select{overflow:hidden;text-overflow:ellipsis}
+#panel-courses select:focus-visible{outline-offset:-3px}

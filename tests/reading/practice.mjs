@@ -40,6 +40,7 @@ export async function practice(port = 0, host = '127.0.0.1', mount = '/') {
     '014-admin-activity.sql',
     '015-course-units.sql',
     '016-course-flashcards.sql',
+    '017-course-resources.sql',
   ])
     await db.exec(await sqlFile(m));
   await f.add(11, 'Case reading worksheet', f.key(11), 'approved');
@@ -72,7 +73,7 @@ export async function practice(port = 0, host = '127.0.0.1', mount = '/') {
   const call = (name, keys, values) =>
     scalar(
       `select public.${name}(${keys.map((k, i) => '$' + (i + 1)).join(',')})`,
-      keys.map((k) => values[k] ?? null),
+      keys.map((k) => k==='p_rows' ? JSON.stringify(values[k]) : values[k] ?? null),
     );
   const change = async (v) => {
     await service();
@@ -117,6 +118,9 @@ export async function practice(port = 0, host = '127.0.0.1', mount = '/') {
     ...f.calls,
     lh_write_course_v2: [...f.calls.lh_write_course, 'p_units'],
     lh_flash_desks: ['p_level', 'p_semester'],
+    lh_desk_courses: ['p_level', 'p_semester'],
+    lh_course_resource_editor: ['p_actor','p_course'],
+    lh_save_course_resources: ['p_actor','p_course','p_listing_revision','p_revision','p_rows'],
     lh_my_upload_email: ['p_actor'],
     lh_admin_activity: ['p_category', 'p_before_at', 'p_before_id', 'p_limit'],
   };
@@ -322,6 +326,18 @@ export async function practice(port = 0, host = '127.0.0.1', mount = '/') {
     bytes,
     course: deck.course,
     singleCourse,
+    // Optional synthetic examples for the course-resource browser journey, never production seed data.
+    resourceExamples: async () => {
+      await as(2);
+      const group=await scalar("select public.lh_write_curriculum($1,'add',null,0,'Parallel','','i add Parallel')",[who]);
+      const other=await scalar("select public.lh_write_course_v2($1,'add',null,0,'200L','first',$2,1,'Practice seminar','','i add Practice seminar',null)",[who,group]);
+      await as(0);
+      for(const [i,title,status] of [[14,'Seminar workbook','approved'],[15,'Unapproved seminar draft','pending']]){
+        await f.add(i,title,f.key(i),status);
+        await query("update public.materials set level='200L',semester='first',course='Practice seminar' where id=$1",[uid(100+i)]);
+      }
+      return {other,group:practiceGroup,pdf:uid(114)};
+    },
     down(v) {
       down = v;
     },

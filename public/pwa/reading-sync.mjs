@@ -1,6 +1,6 @@
 import { approvedRows, approvedBytes } from './approved-source.mjs';
 import { pdfData, inventory, calendar, scopeKey, deskData, cardData, deckIndex } from './reading-data.mjs';
-import { managedDesk, readCatalog } from '../scripts/academic/catalog.mjs';
+import { managedDesk, readDeskCourses } from '../scripts/academic/catalog.mjs';
 import { readDecks, fetchCard } from '../scripts/academic/flash-deck.mjs';
 // Reconcile only previously prepared items. A failed/partial server read is not an empty catalogue.
 export async function refresh(client, S, t) {
@@ -53,7 +53,7 @@ export async function refresh(client, S, t) {
       if (!r.ok) throw Error();
       return r.json();
     },
-    (l, s) => readCatalog(client, l, s),
+    (l, s) => readDeskCourses(client, l, s),
   );
   for (const old of rows.filter((x) => x.kind === 'desk'))
     await run(async () => {

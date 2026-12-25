@@ -18,3 +18,5 @@ Renaming or deleting requires the exact action and current item name (for exampl
 ## Tests
 
 From the root, with the existing locked `tests/auth` PGlite dependency: `node tests/admin/authority-smoke.mjs` and `node tests/admin/curricula-smoke.mjs`. The suites create fresh, single-connection, in-memory PostgreSQL databases and synthetic users. `node --test tests/admin/catalog.test.mjs` covers shared readers as well. These are not live deployment or multi-connection load tests. Upload success text, plain Home→Library semester defaults, moderation dialogs, 007 rollout and offline reading are separate milestones.
+
+**Course shortcuts:** [Courses → Resources](course-resources.md) uses the same course selection and stable course ID, without changing curriculum assignment, units or the Library material key.

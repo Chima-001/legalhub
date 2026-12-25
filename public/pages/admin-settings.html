@@ -28,6 +28,7 @@
     <script type="application/x-legalhub-view" data-view-src="../scripts/academic/term.js"></script>
     <script type="application/x-legalhub-view" data-view-src="../scripts/academic/admin-access.js"></script>
     <script type="application/x-legalhub-view" data-view-src="../scripts/academic/curriculum-editor.js"></script>
+    <script type="application/x-legalhub-view" data-module data-view-src="../scripts/academic/resource-editor.mjs"></script>
     <script type="application/x-legalhub-view" data-module data-view-src="../scripts/academic/flash-editor.mjs"></script>
     <script type="application/x-legalhub-view" data-view-src="../scripts/academic/upload-email.js"></script>
     <script type="application/x-legalhub-view" data-view-src="../scripts/academic/admin-calendar.js"></script>
@@ -228,7 +229,7 @@
                 ></span
               ><span class="tool-chevron" aria-hidden="true"></span>
             </summary>
-            <form id="course-form" class="tool-body" novalidate>
+            <div class="tool-body">
               <fieldset id="course-scope">
                 <legend class="small-legend">Course directory</legend>
                 <label
@@ -252,10 +253,51 @@
                     </select></label
                   >
                 </div>
+                <label>Course<select id="course-pick" disabled></select></label>
               </fieldset>
+              <details id="resource-panel" class="resource-panel">
+                <summary><span><strong>Resources</strong><small>Shortcuts students see when they open this course</small></span><span class="resource-caret" aria-hidden="true">⌄</span></summary>
+                <div class="resource-body">
+                  <p id="resource-context">Choose an existing course above.</p>
+                  <fieldset id="resource-fields" disabled hidden>
+                    <legend class="sr-only">Manage shortcuts</legend>
+                    <p class="overline">Student display order</p>
+                    <ol id="resource-list" class="resource-list" aria-label="Shortcuts in display order"></ol>
+                    <p id="resource-empty" hidden>No shortcuts yet.</p>
+                    <button type="button" class="secondary" id="resource-new">+ Add a resource</button>
+                    <form id="resource-form" novalidate>
+                      <h3 id="resource-heading">New resource</h3>
+                      <label>Label<input id="resource-label" maxlength="80" placeholder="e.g. Past questions" autocomplete="off" /></label>
+                      <label>Destination<select id="resource-kind">
+                        <option value="library">This course’s Library</option>
+                        <option value="pdf">Approved PDF for this course</option>
+                        <option value="./method_ratio.html">Study page · Legal Method cases</option>
+                        <option value="./legal-method-past.html">Study page · Legal Method past questions</option>
+                        <option value="cbt">LegalHub CBT practice or course test</option>
+                        <option value="note">Text only · no link</option>
+                      </select></label>
+                      <label id="resource-pdf-field" hidden>Approved PDF<select id="resource-pdf"></select></label>
+                      <label id="resource-cbt-field" hidden>Existing LegalHub CBT link<input type="url" id="resource-cbt" autocomplete="off" spellcheck="false" placeholder="https://legalhub-law.web.app/" /></label>
+                      <p id="resource-help" class="resource-help"></p>
+                      <label>Display count <small>· optional, set manually</small><input type="text" id="resource-count" inputmode="numeric" pattern="[0-9]+" maxlength="6" placeholder="Leave blank for no count" /></label>
+                      <label class="resource-check"><input type="checkbox" id="resource-copy" /> Show a copy-link button</label>
+                      <button type="submit" class="primary-action" id="resource-save" disabled>Add resource</button>
+                    </form>
+                    <div class="resource-ops" id="resource-ops" hidden>
+                      <button type="button" class="secondary" id="resource-up">Move up</button>
+                      <button type="button" class="secondary" id="resource-down">Move down</button>
+                      <button type="button" class="secondary" id="resource-remove">Remove shortcut</button>
+                    </div>
+                    <p class="resource-help">Removing a shortcut never deletes its PDF, study page or test.</p>
+                  </fieldset>
+                  <p id="resource-status" class="tool-status" role="status" aria-live="polite"></p>
+                  <button type="button" class="secondary" id="resource-reload" hidden>Reload resources</button>
+                  <a id="resource-desk" class="secondary" target="_blank" rel="noopener noreferrer" hidden>Open this semester’s desk ↗</a>
+                </div>
+              </details>
+              <form id="course-form" novalidate>
               <fieldset id="course-fields" disabled>
                 <legend class="small-legend">Course details</legend>
-                <label>Course<select id="course-pick"></select></label>
                 <div class="fields">
                   <label>Action<select id="course-action"></select></label
                   ><label>Assign to curriculum<select id="course-curriculum"></select></label>
@@ -290,7 +332,8 @@
               </fieldset>
               <p id="course-status" class="tool-status" role="status"></p>
               <button type="button" id="course-reload" class="secondary">Reload list</button>
-            </form>
+              </form>
+            </div>
           </details>
           <details id="panel-flashcards" class="tool-card" name="console-tool" hidden>
             <summary><span class="tool-no" aria-hidden="true">FC</span><span class="tool-copy"><strong>Flashcards</strong><span>Publish your finished study images to the right course desk.</span></span><span class="tool-chevron" aria-hidden="true"></span></summary>

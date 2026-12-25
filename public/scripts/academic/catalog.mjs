@@ -10,14 +10,33 @@ const text = (s, n, min = 1) =>
   s === s.trim() &&
   !/[\u0000-\u001f\u007f]/u.test(s);
 export async function readCatalog(client, level = null, semester = null, includeArchived = false) {
+  return requestRows(
+    client,
+    'lh_course_list',
+    { p_level: level, p_semester: semester, p_include_archived: includeArchived },
+    level,
+    semester,
+    includeArchived,
+  );
+}
+// Only a complete, signed-in read can replace a previously saved desk. Directory clients stay on their original RPC.
+export async function readDeskCourses(client, level, semester) {
+  const rows = await requestRows(
+    client,
+    'lh_desk_courses',
+    { p_level: level, p_semester: semester },
+    level,
+    semester,
+    false,
+  );
+  if (rows.some((r) => r.resource_rows !== null && !validShortcuts(r.resource_rows))) fail();
+  return rows;
+}
+async function requestRows(client, name, args, level, semester, includeArchived) {
   const abort = new AbortController(),
     timer = setTimeout(() => abort.abort(), 12000);
   try {
-    const q = client.rpc('lh_course_list', {
-      p_level: level,
-      p_semester: semester,
-      p_include_archived: includeArchived,
-    });
+    const q = client.rpc(name, args);
     const { data, error } = await (q.abortSignal ? q.abortSignal(abort.signal) : q);
     if (error) throw error;
     if (!Array.isArray(data)) fail();
@@ -60,8 +79,57 @@ export async function readCatalog(client, level = null, semester = null, include
     clearTimeout(timer);
   }
 }
-// The database owns membership in the list. The shipped 100L JSON owns its curated resource rows and links.
-// A failed live read must never substitute an old or archived list. Cache only static resource decoration.
+// Typed destinations only. A PDF shortcut contains its Library ID, never a file key, signed URL or bytes.
+export const casePage = './method_ratio.html',
+  pastPage = './legal-method-past.html',
+  cbtBase = 'https://legalhub-law.web.app/';
+export const pdfTarget = (s) =>
+  typeof s === 'string' && s.startsWith('pdf:') && id.test(s.slice(4)) && s === s.toLowerCase();
+export const cbtTarget = (s) =>
+  typeof s === 'string' &&
+  (s === cbtBase ||
+    (/^https:\/\/legalhub-law\.web\.app\/\?course=[A-Za-z0-9_-]{1,100}&mode=course$/.test(s) &&
+      !/\s/.test(s)));
+export function validShortcuts(rows) {
+  return (
+    Array.isArray(rows) &&
+    rows.length <= 40 &&
+    rows.every(
+      (r) =>
+        r &&
+        typeof r === 'object' &&
+        !Array.isArray(r) &&
+        Object.keys(r).every((k) => ['label', 'target', 'count', 'copy', 'live'].includes(k)) &&
+        text(r.label, 160) &&
+        [...r.label].length <= 80 &&
+        (['library', 'note', casePage, pastPage].includes(r.target) ||
+          pdfTarget(r.target) ||
+          cbtTarget(r.target)) &&
+        (!('count' in r) || (Number.isInteger(r.count) && r.count >= 0 && r.count <= 999999)) &&
+        (!('copy' in r) || typeof r.copy === 'boolean') &&
+        (!r.copy || r.target !== 'note') &&
+        (!('live' in r) || typeof r.live === 'boolean') &&
+        (!r.live || r.count !== undefined),
+    )
+  );
+}
+export function defaultShortcuts(original) {
+  return (
+    original?.resources?.map(({ library, href, ...fields }) => ({
+      ...fields,
+      target: library ? 'library' : href || 'note',
+    })) ?? [{ label: 'Course materials', target: 'library' }]
+  );
+}
+function resourceView({ target, ...fields }, key) {
+  if (target === 'library') return { ...fields, library: key };
+  if (target === 'note') return fields;
+  return {
+    ...fields,
+    href: pdfTarget(target) ? './pdf.html?level=all&material=' + target.slice(4) : target,
+  };
+}
+// Inherit only the actual listing's authored rows. An explicit [] must never restore a removed shortcut.
 export function managedDesk(readJSON, readRows) {
   const files = new Map();
   function file(name, check) {
@@ -108,9 +176,15 @@ export function managedDesk(readJSON, readRows) {
       if (r.code) c.code = r.code;
       else delete c.code;
       if (orig && r.code !== (orig.code || '')) delete c.tileCode;
-      c.resources = orig?.resources?.map((res) => (res.library ? { ...res, library: r.key } : res)) || [
-        { label: 'Course materials', library: r.key },
-      ];
+      const shortcuts = r.resource_rows ?? defaultShortcuts(orig);
+      if (!validShortcuts(shortcuts)) fail();
+      c.resources = shortcuts.map((row) => resourceView(row, r.key));
+      if (r.resource_rows != null) {
+        // A static template tally or “nothing uploaded” message no longer describes this edited list.
+        delete c.badge;
+        delete c.badgeActive;
+        delete c.request;
+      }
       return c;
     });
     const active = new Set(courses.map((c) => c.id));

@@ -1,5 +1,5 @@
 import { LEVELS, TERMS, selection, termTitle, deskHref, libraryHref } from './desk-data.mjs';
-import { managedDesk, readCatalog } from './catalog.mjs';
+import { managedDesk, readDeskCourses } from './catalog.mjs';
 import { createDeskRecents } from './desk-recents.mjs';
 
 import { scopeKey, deskData, cardData, deckIndex } from '../../pwa/reading-data.mjs';
@@ -25,7 +25,7 @@ async function readJSON(name) {
 
 // Bind once to the enduring shell. Course/term data is never parsed as HTML.
 export function mountDesk(
-  loadDesk = managedDesk(readJSON, (level, semester) => readCatalog(supabaseClient, level, semester)),
+  loadDesk = managedDesk(readJSON, (level, semester) => readDeskCourses(supabaseClient, level, semester)),
 ) {
   const $ = (id) => document.getElementById(id),
     frame = $('semester-desk'),

@@ -23,6 +23,10 @@
   const say = (kind,text,tone) => {const el=get(kind,'status');el.textContent=text;globalThis.LHTone?.(el,tone);};
   const selected = (kind) =>
     (kind === k ? state[kind].cur : state[kind].rows).find((r) => r.id === value(kind, 'pick'));
+  // The resource tool follows the verified selection, not a typed course name or a second picker.
+  const resourceSelection = (row = null) => document.dispatchEvent(new CustomEvent('lh:resource-course', {
+    detail: row && actor ? { row, actor } : null,
+  }));
   const verbs = { add: 'Add', edit: 'Edit', archive: 'Archive', restore: 'Restore', delete: 'Delete' };
   function clear(kind, resetScope = false) {
     const s = state[kind];
@@ -45,6 +49,9 @@
       get(k, 'count').textContent = '';
       get(k, 'courses').hidden = true;
     } else {
+      resourceSelection();
+      get(c, 'pick').disabled = true;
+      if (resetScope) for (const f of ['level','sem']) get(c,f).selectedIndex=0;
       get(c, 'code').value = '';
       get(c, 'units').value = '';
       choices(get(c, 'curriculum'), []);
@@ -104,7 +111,7 @@
       ['', '+ Add a course'],
       ...rows.map((r) => [
         r.id,
-        `${r.name} · ${unitLabel(r.units)} · ${r.curriculum_name || 'Existing desk'}${r.archived ? ' · archived' : ''}`,
+        `${r.name} · ${unitLabel(r.units)} · ${r.curriculum_name || 'Existing desk'}${r.code ? ' · ' + r.code : ''}${r.archived ? ' · archived' : ''}`,
       ]),
     ]);
     get(c, 'pick').value = rows.some((r) => r.id === pick) ? pick : '';
@@ -121,7 +128,7 @@
     get(kind, 'confirm').value = '';
     get(kind, 'phrase').textContent = '';
     say(kind, 'Loading directory…');
-    if (kind === c) get(c, 'scope').disabled = false;
+    if (kind === c) { resourceSelection(); get(c, 'pick').disabled=true; get(c, 'scope').disabled = false; }
     try {
       const [cur, rows] = await Promise.all([
         curriculumRows(id),
@@ -144,6 +151,7 @@
         choices($('directory-curriculum'), [['', 'All curricula'], ...cur.map((r) => [r.id, r.name])]);
         $('directory-curriculum').value = cur.some((r) => r.id === preferredFilter) ? preferredFilter : '';
         preferredFilter = $('directory-curriculum').value;
+        get(c, 'pick').disabled=false;
         listCourses(pick);
       }
       const empty = cur.length
@@ -182,6 +190,7 @@
         : '';
       get(k, 'courses').hidden = !row;
     } else {
+      resourceSelection(row);
       get(c, 'code').value = row?.code || '';
       get(c, 'units').value = row?.units ?? '';
       choices(get(c, 'curriculum'), [['', 'Choose a curriculum'], ...s.cur.map((r) => [r.id, r.name])]);
@@ -282,7 +291,7 @@
     const t = ++s.seq;
     s.busy = true;
     get(kind, 'fields').disabled = true;
-    if (kind === c) get(c, 'scope').disabled = true;
+    if (kind === c) { resourceSelection(); get(c, 'scope').disabled = true; get(c,'pick').disabled=true; }
     say(kind, 'Saving reviewed change…');
     try {
       if (navigator.onLine === false) throw { code: 'offline' };
@@ -360,7 +369,7 @@
   });
   $('directory-curriculum').addEventListener('change', () => {
     preferredFilter = $('directory-curriculum').value;
-    if (state[c].ready) listCourses();
+    if (state[c].ready && !state[c].busy) listCourses();
   });
   for (const field of ['level', 'sem']) get(c, field).addEventListener('change', () => void load(c));
 })();

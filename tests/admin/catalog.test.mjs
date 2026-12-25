@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { managedDesk, readCatalog } from '../../public/scripts/academic/catalog.mjs';
+import { managedDesk, readCatalog, readDeskCourses } from '../../public/scripts/academic/catalog.mjs';
 import { readTerm } from '../../public/scripts/academic/desk-data.mjs';
 const json = async (n) =>
   JSON.parse(await readFile(new URL('../../public/data/semester-desks/' + n, import.meta.url), 'utf8'));
@@ -107,4 +107,14 @@ test('A curriculum association must have both a UUID and a readable name; unassi
     { ...rows[0], curriculum_name: 'orphan' },
   ])
     await assert.rejects(readCatalog({ rpc: async () => ({ data: [row] }) }, '100L', 'second'));
+});
+
+
+test('Missing or malformed shortcut data fail closed; explicit [] and inherited null stay distinct', async () => {
+  const client = data => ({rpc:async(n,args)=>{assert.equal(n,'lh_desk_courses');assert.deepEqual(args,{p_level:'100L',p_semester:'second'});return {data};}});
+  const desk=v=>managedDesk(json,(l,t)=>readDeskCourses(client(v),l,t))(route);
+  for(const v of [undefined,'bad',[{label:'Unreviewed',target:'./admin-settings.html'}],[{label:'Bad count',target:'library',count:-1}]])
+    await assert.rejects(desk([{...rows[0],resource_rows:v}]));
+  assert.equal((await desk([{...rows[0],resource_rows:[]}])).courses[0].resources.length,0);
+  assert.equal((await desk([{...rows[0],resource_rows:null}])).courses[0].resources.length,4);
 });

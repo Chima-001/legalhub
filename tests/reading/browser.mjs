@@ -69,7 +69,7 @@ try {
   await open();
   await go('/review');
   await p.getByRole('button', { name: 'Enter as admin' }).click();
-  await q('#panel-courses summary').click();
+  await q('#panel-courses > summary').click();
   await q('#course-sem').selectOption('second');
   await q('#course-pick option').filter({ hasText: 'Legal Method · 2 units' }).waitFor({ state: 'attached' });
   await q('#course-pick').selectOption(lab.course);

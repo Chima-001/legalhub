@@ -170,3 +170,18 @@ test('A verified refresh updates titles, fetches approved replacement bytes, rem
     globalThis.fetch = orig;
   }
 });
+
+test('A partial resource response cannot replace a saved desk; a confirmed empty shortcut list can', async () => {
+  const old={key:'desk:200L/first',level:'200L',semester:'first',kind:'desk',stamp:7}, scope={level:old.level,semester:old.semester};
+  const live={id:id(8),slug:'course-eight',name:'Course Eight',key:'Eight',code:'',archived:false,revision:1,curriculum_id:null,curriculum_name:null,...scope};
+  const original=globalThis.fetch;
+  const index=JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../../public/data/semester-desks/index.json',import.meta.url)));
+  let put=null;
+  const client={rpc:async(name,args)=>{assert.equal(name,'lh_desk_courses');assert.deepEqual(args,{p_level:scope.level,p_semester:scope.semester});return {data:[live]};}};
+  const shelf={root:'https://reading.example.invalid/public/',check(){},list:async()=>[old],put:async(_,k,v,b,stamp)=>{assert.equal(k,old.key);assert.equal(stamp,7);put=v;return true;}};
+  try{
+    globalThis.fetch=async()=>Response.json(index);
+    assert.match(await refresh(client,shelf,'fixture'),/could not be checked/);assert.equal(put,null);
+    live.resource_rows=[];assert.match(await refresh(client,shelf,'fixture'),/up to date/);assert.deepEqual(put.view.courses[0].resources,[]);
+  }finally{globalThis.fetch=original;}
+});
