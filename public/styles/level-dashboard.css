@@ -1242,7 +1242,8 @@ footer a {
     }
 }
 
-@media (max-width: 560px) {
+/* Keep the original four footer rows until the institute and partner credit both fit across. */
+@media (max-width: 800px) {
     footer {
         display: grid;
         grid-template-columns: 1fr 1fr;
