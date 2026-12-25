@@ -1,5 +1,6 @@
 import { LEVELS, TERMS, selection, termTitle, deskHref, libraryHref } from './desk-data.mjs';
 import { managedDesk, readCatalog } from './catalog.mjs';
+import { createDeskRecents } from './desk-recents.mjs';
 
 async function readJSON(name) {
   const url = new URL('../../data/semester-desks/' + name, import.meta.url);
@@ -33,7 +34,8 @@ export function mountDesk(
   const semesterNav = frame.querySelector('.desk-tabs');
   const tabs = [...semesterNav.querySelectorAll('a[data-term]')];
   const memory = new Map(),
-    byId = new Map();
+    byId = new Map(),
+    recentCourses = createDeskRecents(location.pathname);
   let route = null,
     shelf = null,
     epoch = 0,
@@ -207,18 +209,18 @@ export function mountDesk(
     }
     return el;
   }
-  function shelves() {
-    const starred = [...shelf.starred].filter((id) => byId.has(id)),
-      recent = shelf.recent.filter((id) => byId.has(id));
-    $('starred-row').replaceChildren(...starred.map((id) => tile(id, true)));
+  function showRecent(opened) {
+    if (!shelf) return; // The catalogue and the initial auth event may arrive in either order.
+    const recent = recentCourses(account, route, byId, opened);
     $('recent-row').replaceChildren(...recent.map((id) => tile(id)));
-    $('starred-panel').hidden = !starred.length;
     $('recent-panel').hidden = !recent.length;
-    $('starred-sub').textContent = `${starred.length} course${starred.length === 1 ? '' : 's'} starred`;
   }
-  function remember(id) {
-    shelf.recent = [id, ...shelf.recent.filter((x) => x !== id)].slice(0, 5);
-    shelves();
+  function shelves() {
+    const starred = [...shelf.starred].filter((id) => byId.has(id));
+    $('starred-row').replaceChildren(...starred.map((id) => tile(id, true)));
+    $('starred-panel').hidden = !starred.length;
+    $('starred-sub').textContent = `${starred.length} course${starred.length === 1 ? '' : 's'} starred`;
+    showRecent();
   }
   function open(el, yes) {
     el.classList.toggle('open', yes);
@@ -237,7 +239,7 @@ export function mountDesk(
   }
   function render(data) {
     const key = deskHref(route);
-    if (!memory.has(key)) memory.set(key, { starred: new Set(), recent: [] });
+    if (!memory.has(key)) memory.set(key, { starred: new Set() });
     shelf = memory.get(key);
     rows.replaceChildren(...data.courses.map(course));
     $('desk-index-row').replaceChildren(...data.order.map((id) => tile(id)));
@@ -431,7 +433,7 @@ export function mountDesk(
       input.value = '';
       search();
       open(entry.el, true);
-      remember(id);
+      showRecent(id);
       entry.el.querySelector('.course-toggle').focus({ preventScroll: true });
       // Align the opened card's title below the header, not the centre of a potentially tall card.
       const header = frame.querySelector('.sticky-header');
@@ -456,7 +458,7 @@ export function mountDesk(
     if (t.closest('.course-head-left,.chevron')) {
       const now = !el.classList.contains('open');
       open(el, now);
-      if (now) remember(id);
+      if (now) showRecent(id);
       return;
     }
     const copy = t.closest('.copy-btn');
@@ -522,12 +524,15 @@ export function mountDesk(
     if (
       event === 'SIGNED_OUT' ||
       (event === 'INITIAL_SESSION' && !id) ||
-      (id && account && id !== account)
+      (account && id !== account)
     ) {
       recheckAccount();
       return;
     }
-    if (id) account = id;
+    if (id && !account) {
+      account = id;
+      showRecent();
+    }
     navReader = id || null;
     nav?.session(navReader);
   });

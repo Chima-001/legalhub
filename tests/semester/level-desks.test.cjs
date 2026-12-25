@@ -228,3 +228,78 @@ test('Every authored local asset, guide and resource resolves under the current 
     if (url.hash) assert(read(file).includes(`id="${url.hash.slice(1)}"`), raw);
   }
 });
+
+// New instances model different documents. The only state shared between them is this Web Storage fixture.
+const recentsModule = import('../../public/scripts/academic/desk-recents.mjs');
+async function recentFixture() {
+  const { createDeskRecents } = await recentsModule;
+  const values = new Map();
+  const store = { getItem: (k) => values.get(k) ?? null, setItem: (k, v) => values.set(k, v) };
+  const visit = (path = '/pages/semester.html') => createDeskRecents(path, () => store);
+  const listed = new Set(['a', 'b', 'c', 'd', 'e', 'f']);
+  return { values, store, visit, listed };
+}
+test('A new document restores at most four distinct course IDs, newest first, for just this reader and desk', async () => {
+  const { visit, values, listed } = await recentFixture();
+  const first = visit();
+  // The previous version saved up to five under this same per-reader, per-desk key.
+  const key = 'legalhub:desk-recents:v1:["/pages/semester.html","reader-a","100L","second"]';
+  values.set(key, JSON.stringify(['e', 'd', 'c', 'b', 'a']));
+  assert.deepEqual(first('reader-a', study, listed), ['e', 'd', 'c', 'b']);
+  for (const id of listed) first('reader-a', study, listed, id);
+  const next = visit();
+  assert.deepEqual(next('reader-a', study, listed), ['f', 'e', 'd', 'c']);
+  next('reader-a', study, listed, 'd');
+  first('reader-a', study, listed, 'a'); // A second open tab reads the current list before recording.
+  const expected = ['a', 'd', 'f', 'e'];
+  assert.deepEqual(visit()('reader-a', study, listed), expected);
+  assert.deepEqual([...values.values()], [JSON.stringify(expected)]); // No labels, URLs or PDF data.
+  for (const [reader, route] of [
+    ['reader-b', study],
+    ['reader-a', { ...study, level: '200L' }],
+    ['reader-a', { ...study, semester: 'first' }],
+  ]) {
+    assert.deepEqual(next(reader, route, listed), []);
+  }
+  assert.deepEqual(visit('/other/pages/semester.html')('reader-a', study, listed), []);
+});
+test('Unknown identity or unlisted desk never reads or seeds history; stale or damaged values stay harmless', async () => {
+  const { visit, store, values, listed } = await recentFixture();
+  const current = visit();
+  let reads = 0;
+  store.getItem = (k) => {
+    reads++;
+    return values.get(k) ?? null;
+  };
+  assert.deepEqual(current(null, study, listed, 'a'), []);
+  assert.deepEqual(current('a', null, listed, 'a'), []);
+  assert.deepEqual(current('a', study, new Set(), 'a'), []);
+  assert.equal(reads, 0);
+  assert.equal(values.size, 0);
+  current('a', study, listed, 'a');
+  const [key] = values.keys();
+  for (const bad of ['not JSON', '{"course":"a"}', 'null']) {
+    values.set(key, bad);
+    assert.deepEqual(visit()('a', study, listed), []);
+  }
+  values.set(key, JSON.stringify(['retired', 'c', 'c', {}, null, 'b']));
+  assert.deepEqual(current('a', study, listed, 'unlisted'), ['c', 'b']);
+  assert.deepEqual(current('a', study, new Set(['b', 'd']), 'd'), ['d', 'b']);
+  values.clear();
+  assert.deepEqual(current('a', study, listed), []);
+});
+test('Denied reads or failed writes keep the last known list usable in memory, without sharing account/desk state', async () => {
+  for (const failure of ['getItem', 'setItem']) {
+    const { store, visit, listed } = await recentFixture();
+    const current = visit();
+    current('a', study, listed, 'a');
+    store[failure] = () => {
+      throw Error('Storage unavailable');
+    };
+    assert.deepEqual(current('a', study, listed, 'b'), ['b', 'a']);
+    assert.deepEqual(current('a', study, listed, 'c'), ['c', 'b', 'a']);
+    assert.deepEqual(current('a', study, listed), ['c', 'b', 'a']);
+    assert.deepEqual(current('b', study, listed), []);
+    assert.deepEqual(current('a', { ...study, semester: 'first' }, listed), []);
+  }
+});

@@ -2,6 +2,10 @@
 
 **`public/pages/semester.html` is the only dashboard layout.** For example, `pages/semester.html?level=300L&semester=first` and `pages/semester.html?level=100L&semester=second` open the same document. Choose a level on the landing page. On the desk, only the two semester tabs change the view in place; both stay within that level. **Switch level** is the original link to `../index.html#levels`, not a dropdown or an account-level change. Refresh, Back, Forward, ordinary links and opening a tab in a new window work. The old numbered page has been retired without a redirect. Use Home or bookmark the selected semester on this shared desk. No HTML generator, ten page copies, build step or package install.
 
+## Recently opened
+
+Opening a course card or using a course tile puts that course first in **Recently opened**. Reloading or returning in the same browser restores up to four distinct courses for the signed-in reader, level and semester. Only desk course IDs are saved in local site storage. Tiles use the current catalogue, so a rename shows the new label and an unlisted course is not shown. Search, stars and PDF storage are unchanged. There is no account sync or offline course directory. If recent-history storage is unavailable, the list still works in this document; clearing site data removes saved history.
+
 ## Where the courses come from
 
 Home keeps its five level cards and two semester links. The fixed choices do not need their own database tables. **Admin settings → Curricula** creates named curricula. **Manage courses in this curriculum** opens Courses with the right curriculum selected. Choose the level and semester and add as many courses as needed. Multiple curricula can contribute to the same semester. A member can browse these courses but cannot change the catalogue.
