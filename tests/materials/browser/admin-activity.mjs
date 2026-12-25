@@ -171,13 +171,21 @@ async function session(
   await ctx.addInitScript(
     ({ review, age }) => {
       const events = new Set();
+      // One real Promise can still be in flight while the test clock jumps a whole minute.
+      // Observe (not bypass) both the private role check and the feed read before the next jump.
+      let pendingRPCs = 0;
+      const receive = async (operation) => {
+        ++pendingRPCs;
+        try { return await operation(); } finally { --pendingRPCs; }
+      };
+      window.fixtureTransportIdle = () => pendingRPCs === 0;
       if (location.origin === 'https://fixture.invalid' && !localStorage.getItem('legalhub_login_time'))
         localStorage.setItem('legalhub_login_time', String(Date.now() - age));
       window.supabaseClient = {
         auth: {
-          getUser: async () => ({ data: { user: await window.fixtureIdentity() } }),
+          getUser: async () => ({ data: { user: await receive(() => window.fixtureIdentity()) } }),
           getSession: async () => {
-            const user = await window.fixtureIdentity();
+            const user = await receive(() => window.fixtureIdentity());
             const mark = window.fixtureSessionMark;
             if (mark) {
               delete window.fixtureSessionMark;
@@ -193,7 +201,7 @@ async function session(
           },
         },
         rpc: (name, args) => {
-          const p = window.fixtureRead(name, args).then((result) => {
+          const p = receive(() => window.fixtureRead(name, args)).then((result) => {
             if (result.lateFixture)
               setTimeout(() => (window.fixtureLateReplies ??= []).push(result.lateFixture), 0);
             return result;
@@ -204,6 +212,7 @@ async function session(
         },
       };
       window.fixtureAuthEvent = (event, id) => {
+        if(event==='SIGNED_IN' && id)window.LHSession?.begin(id);else if(event==='SIGNED_OUT')window.LHSession?.end();
         for (const cb of events) cb(event, id ? { user: { id } } : null);
       };
       if (review)
@@ -241,7 +250,8 @@ async function session(
         s.requests.push(rel);
         if (req.isNavigationRequest()) s.visits.push(u.pathname + u.search);
         if (rel === 'scripts/auth/supabase-client.js') return js(''); // no real project client or credentials
-        if (rel === 'pages/signup.html')
+        if(rel==='pwa/shelf.js')return js('');
+        if (rel === 'pages/login.html')
           return route.fulfill({
             contentType: 'text/html',
             body: '<title>Fixture sign-in</title><p>Fixture sign-in required</p>',
@@ -263,7 +273,7 @@ async function session(
           });
         }
         if (
-          /^(?:pages\/admin-(?:settings|activity)\.html|styles\/admin-(?:settings|activity)\.css|scripts\/(?:flash-receipt|auth\/(?:auth-guard|role-view|private-page))\.m?js|scripts\/academic\/[\w-]+\.m?js|assets\/images\/[\w-]+\.svg)$/.test(
+          /^(?:pages\/admin-(?:settings|activity)\.html|styles\/(?:admin-(?:settings|activity)|feedback)\.css|scripts\/(?:flash-receipt|auth\/(?:auth-guard|role-view|private-page|session-policy))\.m?js|scripts\/academic\/[\w-]+\.m?js|assets\/images\/[\w-]+\.svg)$/.test(
             rel,
           )
         ) {
@@ -640,7 +650,8 @@ async function main() {
   await p.clock.fastForward(60001);
   await verified.entered;
   verified.release();
-  await p.waitForFunction(() => window.fixtureSessionDone === 'expanded-access-check');
+  await verified.settled();
+  await p.waitForFunction(() => window.fixtureSessionDone === 'expanded-access-check' && window.fixtureTransportIdle());
   await count(40);
   await assertOrder(40);
   assert.equal(s.reads.at(-1).p_limit, 1);
@@ -700,12 +711,12 @@ async function main() {
   await count(1);
   assert.match(await rows.first().innerText(), /Law of Evidence/);
   const clientKeys = await p.evaluate(async () => ({
-    local: Object.keys(localStorage),
+    local: Object.keys(localStorage).sort(),
     session: Object.keys(sessionStorage),
     cache: await caches.keys(),
     url: location.search,
   }));
-  assert.deepEqual(clientKeys, { local: ['legalhub_login_time'], session: [], cache: [], url: '' });
+  assert.deepEqual(clientKeys, { local: ['legalhub:session:v2:/public/:current','legalhub_login_time'], session: [], cache: [], url: '' });
   console.log(
     'PASS Settings → Activity, WAT time, trusted actor and target, one list grows 20 → 40 → 45 on click with stable DOM, scroll and keyboard focus; precise tied cursors, no duplicate clicks or requests at end.',
   );
@@ -818,7 +829,7 @@ async function main() {
       !(await mp.evaluate(() => navigation.entries().map((e) => e.url))).some((u) => /pages\/admin-/.test(u)),
     );
     const anon = await session(0, 390, name);
-    await anon.p.waitForURL('**/signup.html?**');
+    await anon.p.waitForURL('**/login.html?**');
     assert(anon.visits.includes('/public/index.html'));
     assert(!anon.visits.at(-1).includes('admin'));
     assert.equal(new URL(anon.p.url()).searchParams.get('redirect'), '/public/index.html');
@@ -857,10 +868,11 @@ async function main() {
   assert(!changing.requests.includes('scripts/academic/admin-activity.js'));
   await changing.ctx.close();
   const expired = await session(1, 390, 'admin-settings', null, 4 * 86400000);
-  await expired.p.waitForURL('**/signup.html?**');
+  await expired.p.waitForURL('**/login.html?**');
   assert(expired.visits.includes('/public/index.html'));
   assert.deepEqual(expired.caps, []);
   await expired.ctx.close();
+  const fixed=await session(1,390,'admin-settings');await fixed.p.locator('#settings-workspace:not([hidden])').waitFor();await fixed.p.evaluate(()=>{const s=LHSession.read();LHSession.setMode(s.id,'3',s.nonce);});await fixed.p.clock.fastForward(3*86400000);await fixed.p.waitForURL('**/login.html?**');assert.equal(await fixed.p.locator('#private-view').count(),0);await fixed.ctx.close();
   console.log(
     'PASS both direct URLs: blank neutral document pending verification; member → Home, no admin entry or history request; signed out or expired → Home then ordinary Home sign-in, only Home as return address. Pretty URL, timeout and stale preflight cannot expose either workspace.',
   );
@@ -929,7 +941,7 @@ async function main() {
       [event, reader.who ? uid(3) : null],
     );
     unblock();
-    await reader.p.waitForURL(event === 'SIGNED_OUT' ? '**/signup.html?**' : home);
+    await reader.p.waitForURL(event === 'SIGNED_OUT' ? '**/login.html?**' : home);
     assert(reader.visits.includes('/public/index.html'));
     assert.equal(await reader.p.locator('#history-list').count(), 0);
     await reader.ctx.close();

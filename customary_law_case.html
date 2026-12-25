@@ -15,10 +15,13 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js">
     </script>
     <style>[data-case-private][hidden] { display: none !important; } #mobileMenuBtn { min-width: 44px; min-height: 44px; }</style>
+    <script src="./public/scripts/auth/session-policy.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="./public/scripts/auth/supabase-client.js"></script>
+    <script src="./public/scripts/auth/auth-guard.js"></script>
     <script src="./public/scripts/auth/role-view.js"></script>
     <script defer src="./public/scripts/auth/case-controls.js"></script>
+  <link rel="stylesheet" href="./public/styles/feedback.css">
 </head>
 <body>
     <!-- PRELOADER -->
@@ -132,7 +135,7 @@
                     <label class="block text-sm font-bold text-gray-700 mb-1">Admin Password</label>
                     <input type="password" id="adminPasswordInput" class="w-full p-3 border border-gray-300 rounded-xl mb-4" placeholder="Enter admin password">
                     <button id="verifyAdminBtn" class="bg-blue-900 text-white px-6 py-2 rounded-xl w-full hover:bg-blue-800">Verify Access</button>
-                    <div id="loginError" class="text-rose-600 text-sm mt-2 hidden text-center"></div>
+                    <div id="loginError" data-lh-tone="error" class="text-rose-600 text-sm mt-2 hidden text-center"></div>
                     <div class="mt-4 text-center"><button id="resetPasswordsBtn" class="text-sm  text-amber-800 px-5 py-2 rounded-full hover:bg-amber-200"></div>
                 </div>
                 <div id="adminDashboardArea" class="hidden">

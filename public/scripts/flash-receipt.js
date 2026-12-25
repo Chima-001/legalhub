@@ -1,17 +1,30 @@
-/* Opt in after displaying a confirmed action, never for every role=status or every nonempty message. */
+/* Classify the result at its source. Never guess from its words, or time out every live region. */
 (() => {
   'use strict';
-  globalThis.LHExpireReceipt = (region, afterwards = '') => {
-    const content = region.firstChild, text = region.textContent;
-    if (!text || !content || content.nextSibling) return;
-    // An invisible ownership token: textContent/innerHTML replacements discard it, even if the new
-    // text is identical. The marker adds no accessible text and never calls back into the action.
-    const mark = document.createComment('receipt');
-    region.append(mark);
+  function tone(region, kind) {
+    if (!region?.textContent || !['success', 'error', 'warning'].includes(kind)) return null;
+    // Message writers supply plain text. Never replace an interactive control or a next-step link.
+    const child = region.firstElementChild;
+    if (
+      child &&
+      !(region.childNodes.length === 1 && child.matches('span[data-lh-tone]') && !child.childElementCount)
+    )
+      return null;
+    const label = document.createElement('span');
+    label.dataset.lhTone = kind;
+    label.textContent = region.textContent;
+    region.replaceChildren(label);
+    return label;
+  }
+  globalThis.LHTone = tone;
+  globalThis.LHExpireReceipt = (region, afterwards = '', kind = 'success') => {
+    const label = tone(region, kind);
+    if (!label) return;
+    const text = label.textContent;
     setTimeout(() => {
-      if (region.firstChild === content && content.nextSibling === mark && !mark.nextSibling && region.textContent === text)
+      // Even an identical later message owns a different node. Never clear that message.
+      if (region.firstChild === label && !label.nextSibling && label.textContent === text)
         region.textContent = afterwards;
-      else mark.remove(); // Superseded or detached: never clear somebody else's content.
     }, 7000);
   };
 })();

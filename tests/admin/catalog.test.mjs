@@ -23,7 +23,7 @@ test('Installed 100L rows preserve every original course, tile, study route and 
   const live = await managedDesk(json, async () => rows)(route);
   const { courses, order, routes, filters } = readTerm(base, route);
   assert.deepEqual(
-    [live.courses, live.order, live.routes, live.filters],
+    [live.courses.map(({ courseId, units, ...course }) => course), live.order, live.routes, live.filters],
     [courses, order, routes, filters],
   );
   assert.equal(live.courses.flatMap((c) => c.resources).length, 26);
@@ -72,6 +72,8 @@ test('Reject malformed, archived or wrong-scope reader rows and duplicate keys b
     [{ ...rows[0], level: '400L' }],
     [{ ...rows[0], archived: true }],
     [{ ...rows[0], revision: 0 }],
+    [{ ...rows[0], units: 1.5 }],
+    [{ ...rows[0], units: 0 }],
     [rows[0], rows[0]],
   ])
     await assert.rejects(readCatalog(api(data), '100L', 'second'));

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { samplePDF } from '../../reading/sample-pdf.mjs';
 import { alertFixture, uid } from '../alert-fixture.mjs';
 import { checkApprovedEdits } from './approved-edit.mjs';
 import { panelReceipts } from './receipt-panels.mjs';
@@ -112,6 +113,7 @@ async function call(who, op, p) {
     const where = entries
       .map(([k, v]) => {
         assert(cols.includes(k));
+        if(k==='id' && Array.isArray(v) && op==='read')return 'id=ANY('+param(v)+'::uuid[])';
         return k + ' IS NOT DISTINCT FROM ' + param(v);
       })
       .join(' AND ');
@@ -274,6 +276,7 @@ async function visit(who, mount, width) {
               values = v;
               return this;
             },
+            in(k,v){filters[k]=v;return this;},
             eq(k, v) {
               filters[k] = v;
               return this;
@@ -311,7 +314,7 @@ async function visit(who, mount, width) {
       return route.abort();
     }
     if (u.origin === base && u.pathname.startsWith('/fixture-get/'))
-      return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4 synthetic' });
+      return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4 synthetic\n%%EOF' });
     if (u.hostname === 'cdnjs.cloudflare.com' && u.pathname.endsWith('/pdf.min.js'))
       return js(
         'window.pdfjsLib={GlobalWorkerOptions:{},getDocument:()=>({promise:Promise.reject(Error("stub cover"))})};',
@@ -324,6 +327,7 @@ async function visit(who, mount, width) {
       return route.abort();
     }
     const rel = u.pathname.slice(mount.length);
+    if (rel==='styles/feedback.css') return route.fulfill({contentType:'text/css',body:fs.readFileSync(path.join(P,rel),'utf8')});
     if (rel.startsWith('styles/'))
       return route.fulfill({
         contentType: 'text/css',
@@ -451,7 +455,8 @@ async function automatedFlow() {
     a = admin.p;
   await student.go('pages/materials.html');
   assert(await s.locator('#admin-panel').isHidden());
-  const titles = ['Constitutional Law Notes', 'Withdrawn draft'];
+  const pdfBytes = samplePDF(),
+    titles = ['Constitutional Law Notes', 'Withdrawn draft'];
   for (const title of titles) {
     await s.fill('#material-name-input', title);
     await s.selectOption('#level-input', '100L');
@@ -461,12 +466,21 @@ async function automatedFlow() {
     await s.setInputFiles('#file-input', {
       name: 'scanner.pdf',
       mimeType: 'application/pdf',
-      buffer: Buffer.from('%PDF-1.4 synthetic'),
+      buffer: pdfBytes,
     });
     await s.click('#submit-upload-btn');
     await s.getByText(title + ' uploaded! Waiting for admin approval.', { exact: true }).waitFor();
   }
   assert.equal(inserted.length, 2);
+  assert.equal(issued.length, 2);
+  assert.equal(new Set(issued).size, 2);
+  for (const key of issued) {
+    assert.match(key, /^materials\//);
+    assert.deepEqual(files.get(key), pdfBytes);
+  }
+  console.log(
+    `PASS both Materials uploads preserved all ${pdfBytes.length} PDF bytes exactly on the simulated storage PUT.`,
+  );
   const [first, second] = inserted;
   let sent = 0;
   for (const id of inserted) {
@@ -610,7 +624,7 @@ async function automatedFlow() {
   assert.equal(await copy.textContent(), '');
   await s.evaluate(() => { localUI.denyCopy = true; });
   await share.click();
-  assert.match(await s.evaluate(() => localUI.alert), /Could not share/);
+  assert.match(await copy.innerText(),/Could not share/);assert.equal(await copy.locator('[data-lh-tone=error]').count(),1);assert.equal(await s.evaluate(()=>localUI.alert), undefined);await s.clock.fastForward(7000);assert.equal(await copy.textContent(),'');
   await s.evaluate(() => {
     delete localUI.alert;
     Object.defineProperty(navigator, 'share', { value: async () => { throw new DOMException('Cancelled', 'AbortError'); } });
@@ -623,7 +637,8 @@ async function automatedFlow() {
   await book.getByText(revised, { exact: true }).waitFor();
   assert.equal(await book.locator('.book-title *').count(), 0);
   await book.locator('[data-book-action=read]').click();
-  assert.equal(await a.evaluate(() => localUI.opened), base + '/fixture-get/' + first);
+  await a.getByRole('button',{name:'Close PDF'}).click();
+  assert.match(await a.locator('#offline-status').innerText(),/Opened online/);
   await book.getByRole('button', { name: 'Share material' }).click();
   assert.equal(new URL(await a.evaluate(() => localUI.shared.url)).searchParams.get('material'), first);
   const del = async () => {

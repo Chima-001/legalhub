@@ -8,6 +8,7 @@
       shown,
       observed,
       deadline,
+      watching = false,
       pending = false,
       away = false;
     const display = (id) => {
@@ -35,9 +36,13 @@
         if (current()) reject();
       }, 10000);
       try {
-        // Match the site's three-day login window without persisting a private return destination.
-        const age = Date.now() - Number(localStorage.getItem('legalhub_login_time'));
-        if (!Number.isFinite(age) || age < 0 || age > 3 * 86400000) return reject();
+        const policy = window.LHSession;
+        const verified = await policy?.verify(client);
+        if (!current()) return;
+        if (!verified || !policy.allowed(verified.id)) {
+          if (privatePage) policy?.lockSdk(client, policy.read());
+          return reject();
+        }
         const start = await client.auth.getSession();
         if (!current()) return;
         const id = start.data?.session?.user?.id;
@@ -59,7 +64,19 @@
         const end = await client.auth.getSession();
         if (!current()) return;
         if (end.error || end.data?.session?.user?.id !== id) return reject();
+        if (!policy.allowed(id) || policy.read()?.nonce !== verified.nonce) return reject();
         observed = id;
+        if (privatePage && !watching) {
+          watching = true;
+          window.LHSession.watch(
+            verified,
+            () => false,
+            () => {
+              policy.lockSdk(client, verified);
+              reject();
+            },
+          );
+        }
         display(id);
       } catch {
         if (current()) reject();
@@ -70,6 +87,9 @@
         }
       }
     }
+    window.addEventListener('lh:session-change', () => {
+      if (shown && !window.LHSession?.allowed(shown)) reject();
+    });
     display(null);
     if (!client) {
       reject();

@@ -79,7 +79,7 @@ async function session(n, width) {
         if (rel === 'scripts/auth/supabase-client.js') return js('');
         if (rel === 'index.html') return route.fulfill({contentType:'text/html',body:'<title>LegalHub</title><h1>Home</h1>'});
         if (rel === 'scripts/auth/auth-guard.js') return js("document.addEventListener('DOMContentLoaded',()=>document.body.style.visibility='visible')");
-        if (/^(?:pages\/admin-settings\.html|styles\/admin-settings\.css|scripts\/(?:flash-receipt|auth\/(?:role-view|private-page))\.m?js|scripts\/academic\/[\w-]+\.m?js|assets\/images\/[\w-]+\.svg)$/.test(rel)) {
+        if (/^(?:pages\/admin-settings\.html|styles\/(?:admin-settings|feedback)\.css|scripts\/(?:flash-receipt|auth\/(?:role-view|private-page|session-policy))\.m?js|scripts\/academic\/[\w-]+\.m?js|assets\/images\/[\w-]+\.svg)$/.test(rel)) {
           const mime = { html: 'text/html', css: 'text/css', svg: 'image/svg+xml' }[rel.split('.').pop()] || 'application/javascript';
           return route.fulfill({ contentType: mime, body: fs.readFileSync(path.join(root, rel)) });
         }
@@ -140,12 +140,12 @@ try {
     await isolated(async () => { await f.as(2); await f.scalar('select public.lh_set_my_upload_email($1,true,1)', [uid(2)]); });
     const retry = b.p.getByRole('button', { name: 'Reload setting' });
     await b.sw.click(); await retry.waitFor();
-    assert.match(await b.p.locator('#upload-email-status').innerText(), /changed elsewhere/);
+    assert.match(await b.p.locator('#upload-email-status').innerText(), /changed elsewhere/);assert.equal(await status.locator('[data-lh-tone=warning]').evaluate(e=>getComputedStyle(e).color),'rgb(121, 87, 21)');
     await retry.click(); await b.check(true);
     b.loseReply = true;
     await b.sw.click(); await retry.waitFor();
     await b.p.clock.fastForward(14000);
-    assert.match(await status.innerText(), /Save not confirmed/);
+    assert.match(await status.innerText(), /Save not confirmed/);assert.equal(await status.locator('[data-lh-tone=error]').evaluate(e=>getComputedStyle(e).color),'rgb(150, 63, 80)');
     assert(await retry.isVisible());
     assert.equal(await b.sw.count(), 0);
     await retry.click(); await b.check(false);
@@ -157,7 +157,7 @@ try {
     const entered = new Promise((r) => { b.entered = r; });
     await b.sw.click(); await entered;
     await b.p.clock.fastForward(7000); // A delayed write is not a receipt.
-    assert.equal(await status.innerText(), 'Saving your setting…');
+    assert.equal(await status.innerText(), 'Saving your setting…');assert.equal(await status.locator('[data-lh-tone]').count(),0);
     b.who = 0; await b.p.evaluate(() => window.fixtureSessionEvent('SIGNED_OUT', null));
     release();
     await b.p.waitForURL('**/public/index.html'); assert.equal(await b.sw.count(),0);

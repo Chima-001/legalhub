@@ -1,0 +1,32 @@
+/* LegalHub feedback ink. Set by the operation, never inferred from the words or role=status. */
+:root,
+[data-lh-surface='paper'],
+.library-read-status,
+.library-editor {
+  --lh-success: #23664e;
+  --lh-error: #963f50;
+  --lh-warning: #795715;
+}
+[data-lh-surface='night'],
+.lh-auth-page,
+.lh-case-toast,
+#toast,
+#share-status,
+#lh-moderation-result[data-action='editApproved'],
+#lh-connection-note {
+  --lh-success: #86d6b2;
+  --lh-error: #f2a5af;
+  --lh-warning: #e9c478;
+}
+[data-lh-tone='success'] {
+  color: var(--lh-success) !important;
+}
+[data-lh-tone='error'] {
+  color: var(--lh-error) !important;
+}
+[data-lh-tone='warning'] {
+  color: var(--lh-warning) !important;
+}
+.lh-case-toast {
+  background: #19263a;
+}

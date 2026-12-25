@@ -10,6 +10,7 @@
   const get = (kind, field) => $(kind + '-' + field),
     value = (kind, field) => get(kind, field).value;
   const choices = (el, pairs) => el.replaceChildren(...pairs.map(([v, text]) => new Option(text, v)));
+  const unitLabel = (n) => (n == null ? 'Units not set' : `${n} unit${String(n) === '1' ? '' : 's'}`);
   const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
   let actor = null,
     preferredFilter = '';
@@ -19,7 +20,7 @@
   const open = (kind) =>
     !!actor && !$('settings-workspace').hidden && !panels[kind].hidden && panels[kind].open;
   const active = (kind, t) => open(kind) && state[kind].seq === t;
-  const say = (kind, text) => (get(kind, 'status').textContent = text);
+  const say = (kind,text,tone) => {const el=get(kind,'status');el.textContent=text;globalThis.LHTone?.(el,tone);};
   const selected = (kind) =>
     (kind === k ? state[kind].cur : state[kind].rows).find((r) => r.id === value(kind, 'pick'));
   const verbs = { add: 'Add', edit: 'Edit', archive: 'Archive', restore: 'Restore', delete: 'Delete' };
@@ -45,6 +46,7 @@
       get(k, 'courses').hidden = true;
     } else {
       get(c, 'code').value = '';
+      get(c, 'units').value = '';
       choices(get(c, 'curriculum'), []);
       get(c, 'scope').disabled = false;
       if (resetScope) choices($('directory-curriculum'), [['', 'All curricula']]);
@@ -60,12 +62,12 @@
     }
   });
   function errorText(err) {
+    if (['PGRST202', '42883', '42703'].includes(err?.code))
+      return 'The course editor and database versions do not match. Ask the site owner to enable the course units migration. No edit was applied.';
     if (err?.code === '42501')
       return 'Administrator access or account changed. Recheck access before editing.';
-    if (err?.code === '40001')
-      return 'This course or curriculum changed. Reload the list and review again.';
-    if (err?.code === '23505')
-      return 'That name is already used in this directory. Choose a different name.';
+    if (err?.code === '40001') return 'This course or curriculum changed. Reload the list and review again.';
+    if (err?.code === '23505') return 'That name is already used in this directory. Choose a different name.';
     if (err?.code === '23503')
       return 'Nothing was deleted. Move assigned courses before deleting a curriculum; archive a course that has resources, materials or case links.';
     if (err?.code === '22023') return 'Check the selected item, details and exact confirmation phrase.';
@@ -102,7 +104,7 @@
       ['', '+ Add a course'],
       ...rows.map((r) => [
         r.id,
-        `${r.name} · ${r.curriculum_name || 'Existing desk'}${r.archived ? ' · archived' : ''}`,
+        `${r.name} · ${unitLabel(r.units)} · ${r.curriculum_name || 'Existing desk'}${r.archived ? ' · archived' : ''}`,
       ]),
     ]);
     get(c, 'pick').value = rows.some((r) => r.id === pick) ? pick : '';
@@ -140,22 +142,22 @@
         choose(k);
       } else {
         choices($('directory-curriculum'), [['', 'All curricula'], ...cur.map((r) => [r.id, r.name])]);
-        $('directory-curriculum').value = cur.some((r) => r.id === preferredFilter)
-          ? preferredFilter
-          : '';
+        $('directory-curriculum').value = cur.some((r) => r.id === preferredFilter) ? preferredFilter : '';
         preferredFilter = $('directory-curriculum').value;
         listCourses(pick);
       }
-      const empty = cur.length ? '' : kind === k
-        ? 'No curricula yet. Create the first one here.'
-        : 'No curricula yet. Use Curricula to create one before adding a course.';
+      const empty = cur.length
+        ? ''
+        : kind === k
+          ? 'No curricula yet. Create the first one here.'
+          : 'No curricula yet. Use Curricula to create one before adding a course.';
       say(kind, receipt || empty);
       if (receipt) globalThis.LHExpireReceipt?.(get(kind, 'status'), empty);
     } catch (err) {
       if (!active(kind, t)) return;
       s.ready = false;
       get(kind, 'fields').disabled = true;
-      say(kind, 'Directory unavailable. ' + errorText(err));
+      say(kind, 'Directory unavailable. ' + errorText(err),'error');
     }
   }
   function choose(kind) {
@@ -181,6 +183,7 @@
       get(k, 'courses').hidden = !row;
     } else {
       get(c, 'code').value = row?.code || '';
+      get(c, 'units').value = row?.units ?? '';
       choices(get(c, 'curriculum'), [['', 'Choose a curriculum'], ...s.cur.map((r) => [r.id, r.name])]);
       get(c, 'curriculum').value = row ? row.curriculum_id || '' : $('directory-curriculum').value;
       get(c, 'create-curriculum').hidden = !!s.cur.length;
@@ -215,12 +218,26 @@
         p_curriculum_revision: group?.revision || 0,
         p_code: value(c, 'code').trim(),
       });
-      if (editing && !group) valid = false;
+      const field = get(c, 'units'),
+        raw = field.value.trim();
+      args.p_units = raw === '' ? null : raw.replace(/^0+(?=\d)/, '');
+      if (
+        editing &&
+        (field.validity?.badInput || (raw !== '' && (!/^\d+$/.test(raw) || args.p_units === '0')))
+      )
+        valid = false;
+      if (
+        editing &&
+        !group &&
+        !(a === 'edit' && row && !row.curriculum_id && name === row.name && args.p_code === row.code)
+      )
+        valid = false;
       if (
         a === 'edit' &&
         name === row?.name &&
         args.p_code === row?.code &&
-        args.p_curriculum === row?.curriculum_id
+        args.p_curriculum === row?.curriculum_id &&
+        args.p_units === (row?.units ?? null)
       )
         valid = false;
     }
@@ -236,6 +253,7 @@
     else {
       get(c, 'curriculum').disabled = !editing;
       get(c, 'code').disabled = !editing;
+      get(c, 'units').disabled = !editing;
     }
     get(kind, 'phrase').textContent = phrase || 'Enter the details first.';
     get(kind, 'review-note').textContent =
@@ -272,7 +290,7 @@
       if (!active(kind, t)) return;
       if (who.error || who.data?.user?.id !== d.args.p_actor) throw { code: '42501' };
       const { data, error } = await supabaseClient.rpc(
-        kind === k ? 'lh_write_curriculum' : 'lh_write_course',
+        kind === k ? 'lh_write_curriculum' : 'lh_write_course_v2',
         d.args,
       );
       if (!active(kind, t)) return;
@@ -294,7 +312,7 @@
       get(kind, 'confirm').value = '';
       get(kind, 'save').disabled = true;
       if (kind === c) get(c, 'scope').disabled = false;
-      say(kind, errorText(err) + ' Use Reload list.');
+      say(kind, errorText(err),err?.code==='40001'?'warning':'error');
     }
   }
   for (const kind of kinds) {
@@ -311,7 +329,7 @@
       if (!state[kind].busy) void load(kind, value(kind, 'pick'));
     });
     get(kind, 'confirm').addEventListener('input', () => reflect(kind));
-    for (const field of kind === k ? ['name', 'description'] : ['name', 'code', 'curriculum'])
+    for (const field of kind === k ? ['name', 'description'] : ['name', 'code', 'units', 'curriculum'])
       get(kind, field).addEventListener(field === 'curriculum' ? 'change' : 'input', () =>
         reflect(kind, true),
       );
@@ -323,6 +341,7 @@
       if (kind === k) get(k, 'description').value = row.description;
       else {
         get(c, 'code').value = row.code;
+        get(c, 'units').value = row.units ?? '';
         get(c, 'curriculum').value = row.curriculum_id || '';
       }
     }

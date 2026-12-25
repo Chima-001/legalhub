@@ -117,6 +117,7 @@ export function editApprovedMaterial(client, { actor, item, catalog, visible }) 
         : listState === 'loading'
           ? 'Loading courses…'
           : 'Choose a level and semester first.';
+      if(failed)globalThis.LHTone?.(hint,'error');
       retry.hidden = !failed;
       return;
     }
@@ -280,7 +281,8 @@ export function editApprovedMaterial(client, { actor, item, catalog, visible }) 
           ? err.message
           : (err.message || 'The request did not finish.') +
             ' Reload the Library to check before trying again.';
-      } else message.textContent = err.message || 'Check the material details.';
+        globalThis.LHTone?.(message,'error');
+      } else {message.textContent = err.message || 'Check the material details.';globalThis.LHTone?.(message,'warning');}
     }
   };
   document.body.append(d);

@@ -25,6 +25,8 @@
   <link rel="stylesheet" href="../styles/password-visibility.css">
   <script defer src="../scripts/password-visibility.js"></script>
   <link rel="stylesheet" href="../styles/auth-layout.css">
+  <link rel="stylesheet" href="../styles/feedback.css">
+  <script src="../scripts/flash-receipt.js"></script>
 </head>
 
 <body class="lh-auth-page min-h-screen flex flex-col items-center justify-center px-4 py-10"
@@ -98,7 +100,7 @@
         </div>
       </div>
 
-      <p role="alert" id="error-msg" class="text-sm text-red-500 hidden"></p>
+      <p role="alert" id="error-msg" data-lh-tone="error" class="text-sm text-red-500 hidden"></p>
       <p role="status" id="success-msg" class="text-sm text-green-600 hidden"></p>
 
       <button type="submit" id="submit-btn"
@@ -128,7 +130,7 @@
     </figure>
   </main>
 
-  <script src="../scripts/auth/supabase-client.js"></script>
+    <script src="../scripts/auth/supabase-client.js"></script>
   <script src="../scripts/auth/account-routes.js"></script>
   <script>
     const form = document.getElementById("signup-form");
@@ -145,9 +147,10 @@
     document.getElementById("login-link").href =
       `${routes?.loginPath || "login.html"}?redirect=${encodeURIComponent(redirectTarget)}`;
 
-    function showError(msg) {
+    function showError(msg, tone = "error") {
       successMsg.classList.add("hidden");
       errorMsg.textContent = msg;
+      globalThis.LHTone?.(errorMsg, tone);
       errorMsg.classList.remove("hidden");
     }
 
@@ -159,7 +162,7 @@
       const email = document.getElementById("email").value.trim();
       const password = document.getElementById("password").value;
       if (password !== document.getElementById("confirm_password").value) {
-        showError("Passwords don't match. Please re-enter.");
+        showError("Passwords don't match. Please re-enter.", "warning");
         return;
       }
       const username = document.getElementById("username").value.trim();
@@ -177,9 +180,9 @@
           email, password, options: { data: metadata, emailRedirectTo }
         });
         if (error && !["user_already_exists", "email_exists"].includes(error.code)) {
-          if (error.status === 429) showError("Too many requests. Please wait before trying again.");
-          else if (error.code === "weak_password") showError("Choose a stronger password and try again.");
-          else if (error.code === "email_address_invalid") showError("Enter a valid email address.");
+          if (error.status === 429) showError("Too many requests. Please wait before trying again.", "warning");
+          else if (error.code === "weak_password") showError("Choose a stronger password and try again.", "warning");
+          else if (error.code === "email_address_invalid") showError("Enter a valid email address.", "warning");
           else showError("Unable to create an account right now. Please try again.");
           return;
         }
@@ -206,6 +209,7 @@
     </span>
   </footer>
   <script>document.getElementById("footer-year").textContent = new Date().getFullYear();</script>
+
 
 </body>
 

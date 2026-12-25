@@ -25,7 +25,7 @@
     workspace.hidden = true;
     window.LHWorkspace?.session(null);
     gate.hidden = false;
-    gate.textContent = message;
+    gate.textContent = message;if(retry)globalThis.LHTone?.(gate,'error');
     $('gate-retry').hidden = !retry;
   }
   function draft() {
@@ -55,6 +55,7 @@
       (same
         ? 'These dates already match the published calendar.'
         : `Common room preview: ${v?.message || '—'}.`);
+    if(issue && names.every(id=>$(id).value.trim()))globalThis.LHTone?.($('cal-preview'),'warning');
     $('cal-confirm').disabled = locked || !!issue || !!same;
     $('cal-save').disabled = $('cal-confirm').disabled || $('cal-confirm').value !== T.phrase(t, revision());
     $('cal-save').textContent = published ? 'Update calendar' : 'Publish calendar';
@@ -161,7 +162,7 @@
       }
       if (result.error?.code === '40001') {
         $('cal-status').textContent =
-          'Another administrator changed the calendar. Reload and review the latest dates.';
+          'Another administrator changed the calendar. Reload and review the latest dates.';globalThis.LHTone?.($('cal-status'),'warning');
       } else if (result.error || result.data !== rev + 1) {
         throw Error();
       } else {
@@ -170,7 +171,7 @@
       }
     } catch {
       if (epoch !== ticket) return;
-      $('cal-status').textContent = 'Save not confirmed. Reload the published calendar before trying again.';
+      $('cal-status').textContent = 'Save not confirmed. Reload the published calendar before trying again.';globalThis.LHTone?.($('cal-status'),'error');
     }
     if (epoch === ticket) {
       $('cal-confirm').value = '';
@@ -206,7 +207,7 @@
         locked = fields.disabled = true;
         $('cal-confirm').value = '';
         $('cal-reload').hidden = false;
-        $('cal-status').textContent = 'The published dates changed. Reload the calendar before editing.';
+        $('cal-status').textContent = 'The published dates changed. Reload the calendar before editing.';globalThis.LHTone?.($('cal-status'),'warning');
       } else if (data.today !== today) {
         today = data.today;
         reflect(false);

@@ -1,7 +1,7 @@
 {
   "name": "LegalHub · Law Student Library",
   "short_name": "LegalHub",
-  "description": "Law school desks and an offline public study field guide.",
+  "description": "Law school desks, public study guides and saved reading on this device.",
   "lang": "en",
   "start_url": "./index.html",
   "scope": "./",

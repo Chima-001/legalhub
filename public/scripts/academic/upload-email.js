@@ -70,6 +70,7 @@
         : err?.code === '42501' ? 'Your account or administrator access changed. Reload to recheck.'
         : err?.code === '40001' ? 'Your setting changed elsewhere. Reload it before changing it again.'
         : change ? 'Save not confirmed. Reload to see your current setting.' : 'Could not load your email setting.';
+      globalThis.LHTone?.(status,['offline','40001','42501'].includes(err?.code)?'warning':'error');
       reload.hidden = false;
       if (refocus && document.activeElement === document.body) reload.focus();
     }

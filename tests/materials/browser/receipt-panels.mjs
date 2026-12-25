@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 export async function panelReceipts({ p, go }) {
   await p.addInitScript(() => {
-    const id = 'a0000000-0000-4000-8000-000000000001', other = 'a0000000-0000-4000-8000-000000000002';
+    const id = 'a0000000-0000-4000-8000-000000000002', other = 'a0000000-0000-4000-8000-000000000001';
     const f = window.noticeFixture = { level: '200L', path: null, calendar: null, curricula: [
       { id: other, name: 'Fixture core', description: '', count: 0, revision: 1 },
     ] };
@@ -37,8 +37,8 @@ export async function panelReceipts({ p, go }) {
           case 'lh_change_admin': return ok(true);
           case 'lh_curricula': return ok(f.curricula);
           case 'lh_course_list': return ok(f.course ? [f.course] : []);
-          case 'lh_write_course':
-            f.course = a.p_action === 'delete' ? null : { id, name: a.p_name, key: a.p_name, code: '',
+          case 'lh_write_course_v2':
+            f.course = a.p_action === 'delete' ? null : { id, name: a.p_name, key: a.p_name, code: '', units:a.p_units,
               level: a.p_level, semester: a.p_semester, slug: 'practice', archived: false, revision: 1,
               curriculum_id: other, curriculum_name: 'Fixture core' };
             f.curricula[0].count = f.course ? 1 : 0; return ok(id);
@@ -61,7 +61,7 @@ export async function panelReceipts({ p, go }) {
   };
   const read = async (id, match) => { await el(id).filter({ hasText: match }).waitFor(); };
   async function expires(id, match, after = '') {
-    await read(id, match); await p.clock.fastForward(7000);
+    await read(id, match);const ink=el(id).locator('[data-lh-tone=success]');assert.equal(await ink.count(),1,id);assert.equal(await ink.evaluate(e=>getComputedStyle(e).color),p.url().includes('/profile.html')?'rgb(134, 214, 178)':'rgb(35, 102, 78)',id);await p.clock.fastForward(7000);
     assert.equal(await el(id).textContent(), after, id);
   }
   await go('pages/admin-settings.html');
@@ -74,9 +74,10 @@ export async function panelReceipts({ p, go }) {
   await el('role-review').click(); await read('role-status', /Account reviewed/); await p.clock.fastForward(8000);
   assert.match(await el('role-status').innerText(), /No permissions changed/);
   await confirm('role', 'role-apply'); await expires('role-status', /granted to/);
-  await el('panel-courses').locator('summary').click(); await fill('course-name', 'Practice');
+  await el('panel-courses').locator('summary').click(); await fill('course-name', 'Practice'); await fill('course-units','3');
   await el('course-curriculum').selectOption({ label: 'Fixture core' });
   await confirm('course', 'course-save'); await expires('course-status', /Course added: Practice/);
+  assert.match(await el('course-pick').locator('option:checked').innerText(),/3 units/);
   await el('course-action').selectOption('delete'); await confirm('course', 'course-save');
   await expires('course-status', /Course deleted: Practice/);
   await el('panel-curricula').locator('summary').click();
@@ -92,7 +93,7 @@ export async function panelReceipts({ p, go }) {
   await el('save-password-btn').click(); await expires('password-status', /Password updated!/);
   assert.match(await el('email-status').innerText(), /click it to finish/);
   await el('save-password-btn').click(); await p.clock.fastForward(8000);
-  assert.match(await el('password-status').innerText(), /Fill in both fields/);
+  assert.match(await el('password-status').innerText(), /Fill in both fields/);assert.equal(await el('password-status').locator('[data-lh-tone=warning]').evaluate(e=>getComputedStyle(e).color),'rgb(233, 196, 120)');
   await el('level-select').selectOption('300L'); await el('save-level-btn').click();
   await confirm('level', 'level-apply'); await expires('level-status', /Saved 300L/);
   assert.equal(await el('display-level').innerText(), '300L');
@@ -104,7 +105,7 @@ export async function panelReceipts({ p, go }) {
   await el('avatar-input').setInputFiles(file); await read('avatar-status', /not confirmed/);
   await el('level-select').selectOption('400L'); await el('save-level-btn').click(); await confirm('level', 'level-apply');
   await read('level-status', /Could not confirm/); await p.clock.fastForward(14000);
-  assert.match(await el('avatar-status').innerText(), /Reload Profile to check/);
+  assert.match(await el('avatar-status').innerText(), /Reload Profile to check/);assert.equal(await el('avatar-status').locator('[data-lh-tone=error]').evaluate(e=>getComputedStyle(e).color),'rgb(242, 165, 175)');assert.equal(await el('email-status').locator('[data-lh-tone]').count(),0);
   assert.match(await el('level-status').innerText(), /Check your level/);
   assert.match(await el('email-status').innerText(), /click it to finish/);
   console.log('PASS profile photo, username, level and password receipts expire; email confirmation instructions, validation and uncertain results do not.');
@@ -132,7 +133,7 @@ async function readerClocks(context) {
     });
     const semester = await src('public/scripts/academic/semester-desk.mjs');
     await p.addScriptTag({ content: `(() => {const $=id=>document.getElementById(id); let toastClock;
-      ${part(semester, 'function toast(msg)', 'function clearContents()')} window.deskToast=toast; })();` });
+      ${part(semester, 'function toast(msg', 'let dropCards')} window.deskToast=toast; })();` });
     await p.evaluate(() => deskToast('First')); await p.clock.fastForward(1200);
     await p.evaluate(() => deskToast('Second')); await p.clock.fastForward(1799);
     assert(await p.locator('#toast').evaluate(n => n.classList.contains('show')));

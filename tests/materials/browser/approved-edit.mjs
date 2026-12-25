@@ -168,7 +168,8 @@ export async function checkApprovedEdits({ admin, student, fixture: f, isolated,
     0,
   );
   await student.p.getByRole('button', { name: /Read/ }).click();
-  assert((await student.p.evaluate(() => localUI.opened)).endsWith('/fixture-get/' + id));
+  await student.p.locator('dialog.offline-pdf[open]').getByRole('heading',{name:title,exact:true}).waitFor();
+  await student.p.getByRole('button',{name:'Close PDF'}).click();
   await isolated(async () => {
     await as(3);
     assert.deepEqual(

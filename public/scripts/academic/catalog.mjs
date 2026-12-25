@@ -43,6 +43,7 @@ export async function readCatalog(client, level = null, semester = null, include
             id.test(row.curriculum_id) &&
             text(row.curriculum_name, 100))
         ) ||
+        (row.units != null && (typeof row.units !== 'string' || !/^[1-9][0-9]*$/.test(row.units))) ||
         typeof row.archived !== 'boolean' ||
         (!includeArchived && row.archived) ||
         !Number.isSafeInteger(row.revision) ||
@@ -94,7 +95,7 @@ export function managedDesk(readJSON, readRows) {
     for (const r of rows) counts.set(r.name.toLowerCase(), (counts.get(r.name.toLowerCase()) || 0) + 1);
     const courses = rows.map((r) => {
       const orig = previous.get(r.slug),
-        c = { ...orig, id: r.slug, name: r.name };
+        c = { ...orig, id: r.slug, name: r.name, courseId: r.id, units: r.units ?? null };
       if (!orig || orig.name !== r.name) c.title = r.name;
       if (r.curriculum_name) {
         c.curriculumId = r.curriculum_id;

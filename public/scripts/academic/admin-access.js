@@ -15,8 +15,8 @@
     isOwner = false,
     rosterSeq = 0,
     writingRole = false;
-  const message = (id, text) => {
-    $(id).textContent = text;
+  const message = (id,text,tone) => {
+    $(id).textContent = text;globalThis.LHTone?.($(id),tone);
   };
   const current = (e) => actor !== null && epoch === e && !$('settings-workspace').hidden;
   function clearTarget(erase = false) {
@@ -78,7 +78,7 @@
         isOwner = false;
         clearRoster();
       } else {
-        message('roster-status', 'Could not load the list. Refresh to try again.');
+        message('roster-status', 'Could not load the list. Refresh to try again.','error');
       }
     } finally {
       if (valid()) $('roster-refresh').removeAttribute('aria-disabled');
@@ -115,7 +115,7 @@
     } catch {
       if (t !== capSeq || !current(e)) return;
       hideTools();
-      message('tools-status', 'Admin access changes are unavailable. The calendar is separate.');
+      message('tools-status', 'Admin access changes are unavailable. The calendar is separate.','error');
       $('tools-retry').hidden = false;
     }
   }
@@ -225,7 +225,7 @@
       message('role-status', 'Account reviewed. No permissions changed.');
       $('role-confirm').focus();
     } catch (err) {
-      if (t === roleSeq && current(e)) message('role-status', failText(err, 'role'));
+      if (t === roleSeq && current(e)) message('role-status', failText(err, 'role'),err?.code==='40001'?'warning':'error');
     } finally {
       if (t === roleSeq && current(e)) $('role-review').disabled = false;
     }
@@ -270,7 +270,7 @@
     } catch (err) {
       if (current(e) && t === roleSeq) {
         clearTarget();
-        message('role-status', failText(err, 'role'));
+        message('role-status', failText(err, 'role'),err?.code==='40001'?'warning':'error');
       }
     }
   });

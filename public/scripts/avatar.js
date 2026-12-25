@@ -49,7 +49,7 @@ function renderAvatar(el, name, extraClasses = "") {
 }
 
 async function loadHeaderAvatar(el) {
-  if (!el || typeof supabaseClient === "undefined") return;
+  if (!el || typeof supabaseClient === "undefined" || !supabaseClient) return;
   const { data: { session } } = await supabaseClient.auth.getSession();
   if (!session) return;
 

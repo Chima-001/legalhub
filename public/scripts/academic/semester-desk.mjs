@@ -2,6 +2,9 @@ import { LEVELS, TERMS, selection, termTitle, deskHref, libraryHref } from './de
 import { managedDesk, readCatalog } from './catalog.mjs';
 import { createDeskRecents } from './desk-recents.mjs';
 
+import { scopeKey, deskData, cardData, deckIndex } from '../../pwa/reading-data.mjs';
+import { readDecks, fetchCard, mountCards } from './flash-deck.mjs';
+
 async function readJSON(name) {
   const url = new URL('../../data/semester-desks/' + name, import.meta.url);
   const controller = new AbortController();
@@ -45,8 +48,7 @@ export function mountDesk(
   const put = (o, sel, value) => {
     o.querySelector(sel).textContent = value;
   };
-  const scrollMode = () =>
-    matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+  const scrollMode = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth');
   function destination(a, href) {
     a.setAttribute('href', href);
     if (href.startsWith('https://')) {
@@ -54,14 +56,85 @@ export function mountDesk(
       a.rel = 'noopener noreferrer';
     }
   }
-  function toast(msg) {
+  function toast(msg, tone = 'success') {
     const el = $('toast');
     el.textContent = msg;
+    globalThis.LHTone?.(el, tone);
     el.classList.add('show');
     clearTimeout(toastClock);
     toastClock = setTimeout(() => el.classList.remove('show'), 1800);
   }
+  let dropCards = () => {};
+  function retireGallery() {
+    ++epoch;
+    dropCards();
+    dropCards = () => {};
+  }
+  window.addEventListener('beforeunload', retireGallery);
+  window.addEventListener('pagehide', retireGallery);
+  async function deck(ticket, scope, courses) {
+    const host = $('desk-flashcards');
+    if (!host || typeof supabaseClient === 'undefined') return;
+    const shelf = window.LHReading,
+      start = shelf?.ticket();
+    try {
+      const off = window.LHSession?.offlinePage(),
+        t = window.LHShelf?.fence(),
+        saved = off ? await window.LHShelf.list(t) : [];
+      const decks = off
+        ? saved.find((x) => x.key === 'deck:' + scopeKey(scope))?.decks || []
+        : await readDecks(supabaseClient, scope);
+      if (ticket !== epoch) return;
+      if (shelf) void shelf.save(start, 'deck:' + scopeKey(scope), deckIndex(scope, decks));
+      // Catalogue and flashcards share the course UUID, not a possibly duplicated display name.
+      const catalog = new Map(courses.map((c) => [c.courseId, c]));
+      const visible = decks
+        .filter((d) => catalog.has(d.course))
+        .map((d) => ({ ...d, name: catalog.get(d.course).name, code: catalog.get(d.course).code || '' }));
+      dropCards = mountCards(host, visible, async (c, d, signal) => {
+        if (off) {
+          const m = saved.find((x) => x.key === 'image:' + c.id && x.version === c.asset),
+            blob = m && (await window.LHShelf.file(t, m.key));
+          if (!blob || blob.size !== c.bytes) throw Error('Connect to load this image.');
+          return blob;
+        }
+        const blob = await fetchCard(supabaseClient, c, { signal });
+        if (ticket !== epoch) throw Error();
+        if (shelf) void shelf.save(start, 'image:' + c.id, cardData(scope, d, c, d.cards.indexOf(c)), blob);
+        return blob;
+      });
+      if (!host.hidden && location.hash === '#desk-flashcards')
+        requestAnimationFrame(() => {
+          if (ticket === epoch && location.hash === '#desk-flashcards')
+            host.scrollIntoView({ block: 'start', behavior: 'instant' });
+        });
+    } catch {
+      if (ticket !== epoch) return;
+      const note = document.createElement('p'),
+        retry = document.createElement('button');
+      note.setAttribute('role', 'status');
+      note.textContent = 'Course images couldn’t be loaded.';
+      retry.type = 'button';
+      retry.className = 'flash-retry';
+      retry.textContent = 'Try again';
+      retry.onclick = () => {
+        if (ticket !== epoch) return;
+        host.hidden = true;
+        host.replaceChildren();
+        void deck(ticket, scope, courses);
+      };
+      note.append(retry);
+      host.replaceChildren(note);
+      host.hidden = false;
+      dropCards = () => {
+        host.hidden = true;
+        host.replaceChildren();
+      };
+    }
+  }
   function clearContents() {
+    dropCards();
+    dropCards = () => {};
     for (const el of visibleWhenListed) el.hidden = true;
     for (const id of ['course-rows', 'desk-routes', 'desk-index-row', 'recent-row', 'starred-row'])
       $(id).replaceChildren();
@@ -84,6 +157,7 @@ export function mountDesk(
     $('desk-message').hidden = false;
     $('desk-message-title').textContent = title;
     $('desk-message-detail').textContent = detail;
+    if (state === 'error') globalThis.LHTone?.($('desk-message-detail'), 'error');
     $('desk-retry').hidden = state !== 'error';
     $('desk-announcement').textContent = title;
     rows.setAttribute('aria-busy', String(state === 'loading'));
@@ -154,6 +228,10 @@ export function mountDesk(
     el.querySelector('.course-name').id = title;
     const toggle = el.querySelector('.course-toggle');
     toggle.textContent = c.title;
+    const units = document.createElement('small');
+    units.className = 'course-code';
+    units.textContent = c.units == null ? 'Units not set' : `${c.units} unit${c.units === '1' ? '' : 's'}`;
+    el.querySelector('.course-name').after(units);
     toggle.setAttribute('aria-controls', body);
     el.querySelector('.course-body').id = body;
     el.querySelector('.swatch').style.backgroundColor = c.accent;
@@ -185,9 +263,7 @@ export function mountDesk(
         'mailto:hillarymmaka@gmail.com?subject=' +
         encodeURIComponent('Course material request — ' + c.name) +
         '&body=' +
-        encodeURIComponent(
-          `Hi,\n\nCould we get materials uploaded for ${c.name} (030 LegalHub)?\n\nThanks!`,
-        );
+        encodeURIComponent(`Hi,\n\nCould we get materials uploaded for ${c.name} (030 LegalHub)?\n\nThanks!`);
     } else el.querySelector('.empty-state').remove();
     byId.set(c.id, { c, el });
     return el;
@@ -231,8 +307,7 @@ export function mountDesk(
     el.type = 'button';
     el.className = 'chip';
     el.dataset.filter = value;
-    el.textContent =
-      value === 'Past questions' ? 'Past Qs' : value === 'Test' ? 'Tests' : value || 'All';
+    el.textContent = value === 'Past questions' ? 'Past Qs' : value === 'Test' ? 'Tests' : value || 'All';
     el.classList.toggle('active', !value);
     el.setAttribute('aria-pressed', String(!value));
     return el;
@@ -298,17 +373,32 @@ export function mountDesk(
       );
       return;
     }
-    message(
-      'loading',
-      'Loading this semester’s courses…',
-      `${route.level} · ${termTitle(route.semester)}`,
-    );
+    message('loading', 'Loading this semester’s courses…', `${route.level} · ${termTitle(route.semester)}`);
     try {
-      const result = await loadDesk(route);
+      const shelf = window.LHReading,
+        start = shelf?.ticket();
+      let result;
+      if (window.LHSession?.offlinePage()) {
+        const saved = (await window.LHShelf.list(window.LHShelf.fence())).find(
+          (x) => x.key === 'desk:' + scopeKey(route),
+        );
+        if (!saved?.view) {
+          message(
+            'error',
+            'This desk is not saved yet',
+            'Open this semester online once to make it available here.',
+          );
+          return;
+        }
+        result = saved.view;
+      } else result = await loadDesk(route);
       if (ticket !== epoch) return;
+      if (shelf) void shelf.save(start, 'desk:' + scopeKey(route), deskData(route, result));
       frame.querySelector('.level-description').textContent = result.intro;
-      if (result.published) render(result);
-      else {
+      if (result.published) {
+        render(result);
+        void deck(ticket, route, result.courses);
+      } else {
         $('desk-count').textContent = '0';
         message(
           'unpublished',
@@ -468,7 +558,7 @@ export function mountDesk(
         await navigator.clipboard.writeText(new URL(copy.dataset.url, document.baseURI).href);
         if (ticket === epoch) toast('Link copied');
       } catch {
-        if (ticket === epoch) toast('Could not copy — long-press the link instead');
+        if (ticket === epoch) toast('Could not copy — long-press the link instead', 'error');
       }
     }
   });
@@ -490,7 +580,7 @@ export function mountDesk(
   // restored document, let the established guard recheck this exact URL.
   const client = typeof supabaseClient === 'undefined' ? null : supabaseClient;
   const auth = client?.auth;
-  let account = null,
+  let account = window.LHSession?.offlinePage() ? window.LHSession.read()?.id : null,
     leaving = false,
     nav = null,
     navReader = null;
@@ -521,11 +611,7 @@ export function mountDesk(
   auth?.onAuthStateChange?.((event, session) => {
     if (leaving) return;
     const id = session?.user?.id;
-    if (
-      event === 'SIGNED_OUT' ||
-      (event === 'INITIAL_SESSION' && !id) ||
-      (account && id !== account)
-    ) {
+    if (event === 'SIGNED_OUT' || (event === 'INITIAL_SESSION' && !id) || (account && id !== account)) {
       recheckAccount();
       return;
     }

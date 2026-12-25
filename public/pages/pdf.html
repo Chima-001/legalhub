@@ -22,10 +22,14 @@
       visibility: hidden;
     }
   </style>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../scripts/auth/session-policy.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../pwa/shelf.js"></script>
   <script src="../scripts/auth/supabase-client.js"></script>
   <script src="../scripts/auth/auth-guard.js"></script>
     <script src="../scripts/auth/role-view.js"></script>
+  <link rel="stylesheet" href="../pwa/reader.css">
+  <link rel="stylesheet" href="../styles/feedback.css">
 </head>
 
 <body>
@@ -95,7 +99,9 @@
   </div>
 
   <!-- ─── BOOK GRID ────────────────────────────────────────────────── -->
+  <p class="library-read-status" id="offline-status" role="status" aria-live="polite"></p>
   <div id="share-status" role="status" aria-atomic="true"></div>
+  <p id="lh-library-action-error" role="status" aria-live="polite"></p>
   <main class="book-grid" id="bookGrid"></main>
 
   <!-- ─── FOOTER ───────────────────────────────────────────────────── -->

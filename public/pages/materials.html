@@ -22,7 +22,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="../styles/dark-theme.css">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../scripts/auth/session-policy.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../scripts/auth/supabase-client.js"></script>
   <script src="../scripts/auth/auth-guard.js"></script>
   <script src="../scripts/auth/role-view.js"></script>
@@ -46,9 +47,10 @@
       padding-top: 0.75rem;
     }
   </style>
+  <link rel="stylesheet" href="../styles/feedback.css">
 </head>
 
-<body class="min-h-screen px-4 py-6">
+<body data-lh-surface="night" class="min-h-screen px-4 py-6">
 
   <div class="max-w-3xl mx-auto">
 
@@ -265,7 +267,7 @@
       if (!visible()) return;
       const list = document.getElementById("pending-list");
       if (error) {
-        list.innerHTML = `<p class="text-xs text-red-500">Could not load materials: ${escapeHtml(errorMessage(error, "database request failed"))}</p>`;
+        list.innerHTML = `<p class="text-xs" data-lh-tone="error">Could not load materials: ${escapeHtml(errorMessage(error, "database request failed"))}</p>`;
         return;
       }
       if (!data || data.length === 0) {
@@ -317,7 +319,7 @@
           if (visible() && await reviewMaterial(supabaseClient, {actor:currentUserId,item,action,values,visible}) && visible()) {
             await loadPending();
           }
-        } catch (error) { note.setAttribute('role','status'); note.textContent=error.message || 'Unable to review this material. Reload and try again.'; }
+        } catch (error) { note.setAttribute('role','status'); note.textContent=error.message || 'Unable to review this material. Reload and try again.';globalThis.LHTone?.(note,'error'); }
       }
       for (const action of ['approve','reject']) document.querySelectorAll(`.${action}-btn`).forEach(btn =>
         btn.addEventListener('click', () => void moderate(btn.dataset.id,action)));
@@ -370,11 +372,11 @@
       const semester = level === "relevant" ? "all" : row.querySelector('[data-field="semester"]').value;
       const course = level === "relevant" ? "relevant materials" : row.querySelector('[data-field="course"]').value;
       if (!course) {
-        row.querySelector(`[data-admin-status="${id}"]`).textContent = 'Choose a course before saving.';
+        const n=row.querySelector(`[data-admin-status="${id}"]`);n.textContent='Choose a course before saving.';globalThis.LHTone?.(n,'warning');
         return;
       }
       const title = row.querySelector('[data-field="material_name"]').value.trim();
-      if (!title || title.length>240) { row.querySelector(`[data-admin-status="${id}"]`).textContent='Use a material name of 1 to 240 characters.'; return; }
+      if (!title || title.length>240) { const n=row.querySelector(`[data-admin-status="${id}"]`);n.textContent='Use a material name of 1 to 240 characters.';globalThis.LHTone?.(n,'warning'); return; }
       await moderate(id,'edit',{material_name:title,level,semester,course});
     }
 
@@ -393,7 +395,8 @@
       clearTimeout(noticeTimer);
       const version = ++noticeVersion;
       uploadStatus.textContent = text;
-      uploadStatus.className = "text-xs mt-2 " + ({ info: "text-gray-600", error: "text-red-600", success: "text-green-700" }[kind]);
+      uploadStatus.className = "text-xs mt-2 text-gray-600";
+      globalThis.LHTone?.(uploadStatus,kind);
       if (kind === "success") {
         // A callback from an earlier upload must never erase a new success, error or progress note.
         noticeTimer = setTimeout(() => {
@@ -426,12 +429,12 @@
       if (uploading) return;
       const file = fileInput.files[0];
       if (!file) return;
-      if (file.type !== "application/pdf") return showUploadNotice("Only PDF files allowed.", "error");
+      if (file.type !== "application/pdf") return showUploadNotice("Only PDF files allowed.", "warning");
       const materialName = titleInput.value.trim(), level = levelInput.value;
       const semester = level === "relevant" ? "all" : semesterInput.value;
       const course = level === "relevant" ? "relevant materials" : courseInput.value;
       if (!materialName || !level || !semester || !course || (level !== "relevant" && courseInput.disabled)) {
-        return showUploadNotice("Add a material name, level, semester, and course first.", "error");
+        return showUploadNotice("Add a material name, level, semester, and course first.", "warning");
       }
 
       uploading = true;
@@ -469,7 +472,7 @@
       } catch {
         showUploadNotice(transferred
           ? "The PDF was sent, but its material record was not confirmed. Check with an admin before retrying."
-          : "Could not finish the upload. Check your connection and try again.", "error");
+          : "Could not finish the upload. Check your connection and try again.", transferred ? "warning" : "error");
       } finally {
         uploading = false;
         controls.forEach((el, i) => { el.disabled = disabledBefore[i]; });

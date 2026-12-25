@@ -130,7 +130,7 @@
         ? 'Activity history · LegalHub Admin'
         : 'LegalHub';
   }
-  function reset(msg, retry = false) {
+  function reset(msg, retry=false,tone=retry?'error':'') {
     ++seq;
     active?.controller.abort();
     active = null;
@@ -139,7 +139,7 @@
     filter.value = '';
     showHistory(false);
     $('history-about').open = false;
-    $('history-message').textContent = msg;
+    $('history-message').textContent = msg;globalThis.LHTone?.($('history-message'),tone);
     $('history-retry').hidden = !retry;
   }
   // 'first' deliberately starts a fresh list. Only a click can request 'more'. A 'check' verifies
@@ -150,7 +150,7 @@
       return;
     }
     if (!navigator.onLine) {
-      reset('You’re offline. Reconnect to view activity history.');
+      reset('You’re offline. Reconnect to view activity history.',false,'warning');
       return;
     }
     const append = kind === 'more',
@@ -288,7 +288,7 @@
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) void load();
   });
-  window.addEventListener('offline', () => reset('You’re offline. Reconnect to view activity history.'));
+  window.addEventListener('offline', () => reset('You’re offline. Reconnect to view activity history.',false,'warning'));
   window.addEventListener('online', () => void load());
   document.addEventListener('visibilitychange', () =>
     document.hidden ? reset('Rechecking access when you return…') : void load(),
@@ -299,7 +299,7 @@
   window.addEventListener('focus', recheck);
   setInterval(recheck, 60000);
   if (typeof supabaseClient === 'undefined' || !supabaseClient) {
-    reset('Activity history is unavailable. Reload the page to try again.');
+    reset('Activity history is unavailable. Reload the page to try again.',false,'error');
     return;
   }
   supabaseClient.auth.onAuthStateChange((event, session) => {

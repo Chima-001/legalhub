@@ -19,10 +19,16 @@
   <meta name="twitter:description" content="Manage your LegalHub account and profile details.">
   <meta name="twitter:image" content="https://legalhub-io.netlify.app/assets/images/social-preview.png">
   <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../styles/output.css">
+  <link rel="stylesheet" href="../styles/session-choice.css">
+  <script defer src="../scripts/auth/profile-session.js"></script>
+  <script defer src="../scripts/auth/device-storage.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="../styles/dark-theme.css">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="../scripts/auth/supabase-client.js"></script>
+  <script src="../scripts/auth/session-policy.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../pwa/shelf.js"></script>
+    <script src="../scripts/auth/supabase-client.js"></script>
   <script src="../scripts/auth/auth-guard.js"></script>
   <style>
     body {
@@ -31,9 +37,10 @@
   </style>
   <link rel="stylesheet" href="../styles/password-visibility.css">
   <script defer src="../scripts/password-visibility.js"></script>
+  <link rel="stylesheet" href="../styles/feedback.css">
 </head>
 
-<body class="min-h-screen px-4 py-8 text-gray-800">
+<body data-lh-surface="night" class="min-h-screen px-4 py-8 text-gray-800">
 
   <main class="w-full max-w-4xl mx-auto">
     <header class="flex items-center justify-between gap-4 mb-8">
@@ -55,7 +62,7 @@
       <p class="mt-2 text-sm text-gray-600">Keep your LegalHub identity and account details up to date.</p>
     </div>
 
-    <section class="bg-[#fffdf7] rounded-2xl border border-[#e8d9b5] shadow-sm overflow-hidden mb-8">
+    <section data-online-profile class="bg-[#fffdf7] rounded-2xl border border-[#e8d9b5] shadow-sm overflow-hidden mb-8">
       <div class="p-6 sm:p-8 flex flex-col sm:flex-row items-center sm:items-start gap-6">
         <div class="text-center shrink-0">
           <div id="avatar-preview"
@@ -92,7 +99,26 @@
       </div>
     </section>
 
-    <section class="mb-8">
+    <section id="device-session" aria-labelledby="session-heading">
+      <p class="session-kicker">On this device</p><h2 id="session-heading">Sign-in settings</h2>
+      <fieldset id="session-options" disabled aria-describedby="session-hint"><legend>Keep me signed in</legend>
+        <div class="session-segments"><label><input type="radio" name="session-window" value="manual"><span>Until I sign out</span></label><label><input type="radio" name="session-window" value="3"><span>3 days</span></label><label><input type="radio" name="session-window" value="30" checked><span>30 days</span></label></div>
+      </fieldset>
+      <p id="session-hint">Connect to the internet to sign back in after the session expires.</p>
+      <p id="session-status" role="status"></p><button type="button" id="enroll-reading" hidden>Enable device unlock for saved reading</button>
+    </section>
+    <section id="device-storage" aria-labelledby="storage-heading">
+      <p class="session-kicker">On this device</p><h2 id="storage-heading">Device storage</h2>
+      <p class="storage-intro">Manage the reading saved for your account in this browser. Removing a local copy keeps the online original.</p>
+      <details id="device-files"><summary>Manage saved reading</summary>
+        <div class="storage-body">
+          <p id="saved-size" role="status"></p><ul id="saved-files" aria-label="Saved reading items"></ul>
+          <p id="storage-result" role="status" aria-atomic="true"></p>
+          <button id="clear-saved" type="button" disabled>Clear my saved reading</button>
+        </div>
+      </details>
+    </section>
+    <section data-online-profile class="mb-8">
       <div class="mb-4">
         <h2 class="text-xl font-bold text-gray-900">Profile information</h2>
         <p class="mt-1 text-sm text-gray-600">Manage the details used across your LegalHub profile.</p>
@@ -138,7 +164,7 @@
       </div>
     </section>
 
-    <section class="mb-8">
+    <section data-online-profile class="mb-8">
       <div class="mb-4">
         <h2 class="text-xl font-bold text-gray-900">Security</h2>
         <p class="mt-1 text-sm text-gray-600">Update your sign-in email or password.</p>
@@ -182,6 +208,7 @@
     </section>
 
     <div class="border-t border-[#d9c697] pt-6">
+      <p>Signing out locks this device’s saved reading. Sign in with the same account to reopen it. To remove copies, use <a class="storage-anchor" href="#device-storage">Device storage</a> above.</p>
       <button id="logout-btn"
         class="w-full sm:w-auto px-6 py-2.5 rounded-lg font-semibold text-red-700 border border-red-200 bg-[#fffdf7] hover:bg-red-50">
         Log out
@@ -192,6 +219,7 @@
   <script src="../scripts/flash-receipt.js"></script>
   <script src="../scripts/avatar.js"></script>
   <script>
+    if(!window.LHSession?.offlinePage()) {
     async function compressImage(file, targetKB = 100, maxDim = 400) {
       const img = await new Promise((resolve, reject) => {
         const image = new Image();
@@ -251,7 +279,7 @@
         status.textContent = "Photo removed.";
         globalThis.LHExpireReceipt?.(status);
       } catch {
-        status.textContent = "Photo removal not confirmed. Reload Profile to check.";
+        status.textContent = "Photo removal not confirmed. Reload Profile to check."; globalThis.LHTone?.(status,"error");
       }
     });
     loadAvatar();
@@ -275,7 +303,7 @@
           .upload(path, compressed, { upsert: true, contentType: "image/jpeg" });
         if (!uploaded) throw Error();
         if (uploaded.error) {
-          statusEl.textContent = "Upload failed.";
+          statusEl.textContent = "Upload failed."; globalThis.LHTone?.(statusEl,"error");
           return;
         }
         const saved = await supabaseClient.from("users").update({ avatar_path: path }).eq("id", user.id);
@@ -284,19 +312,23 @@
         statusEl.textContent = "Photo updated!";
         globalThis.LHExpireReceipt?.(statusEl);
       } catch {
-        statusEl.textContent = "Photo update not confirmed. Reload Profile to check.";
+        statusEl.textContent = "Photo update not confirmed. Reload Profile to check."; globalThis.LHTone?.(statusEl,"error");
       }
     });
+
+    }
   </script>
   <script src="../scripts/academic/profile-level.js"></script>
   <script>
+    if(!window.LHSession?.offlinePage()){
     let currentUser = null;
 
     function statusEl(id, msg, kind) {
       const el = document.getElementById(id);
       el.textContent = msg;
-      el.className = "text-xs mt-1 " + (kind === "error" ? "text-red-500" : "text-green-600");
+      el.className = "text-xs mt-1" + (kind === "instruction" ? " text-green-600" : "");
       if (kind === "receipt") globalThis.LHExpireReceipt?.(el);
+      else if (kind === "error" || kind === "warning") globalThis.LHTone?.(el,kind);
     }
 
     async function loadProfile() {
@@ -353,7 +385,7 @@
       const newPassword = document.getElementById("new-password-input").value;
 
       if (!currentPassword || newPassword.length < 6) {
-        statusEl("password-status", "Fill in both fields (new password min 6 characters).", "error");
+        statusEl("password-status", "Fill in both fields (new password min 6 characters).", "warning");
         return;
       }
 
@@ -377,6 +409,7 @@
 
       if (reauthError) {
         statusEl("password-status", "Current password is incorrect.", "error");
+        spinner.classList.add("hidden"); btnText.textContent="Update password"; btn.disabled=false;
         return;
       }
 
@@ -393,12 +426,16 @@
       }
     });
 
+    loadProfile();
+    }
     document.getElementById("logout-btn").addEventListener("click", async () => {
-      await supabaseClient.auth.signOut();
-      localStorage.removeItem("legalhub_login_time");
-      window.location.href = "login.html";
+      window.dispatchEvent(new Event('lh:closing-device'));window.LHSession?.end();
+      // Do not erase downloaded materials. Never send a device unlock to the backend.
+      try { await Promise.race([supabaseClient?.auth.signOut({scope:'local'}),new Promise(ok=>setTimeout(ok,3500))]); } finally {
+        try{window.LHClearDeviceAuth?.();}catch{}
+        location.replace('login.html');
+      }
     });
-
     document.getElementById("back-btn").addEventListener("click", () => {
       if (window.history.length > 1) {
         window.history.back();
@@ -407,7 +444,6 @@
       }
     });
 
-    loadProfile();
   </script>
 
   <footer class="mt-8 mb-2 flex flex-col items-center gap-2 text-xs text-gray-400">

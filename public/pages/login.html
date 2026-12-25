@@ -14,12 +14,17 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://legalhub-io.netlify.app/pages/login.html" />
   <title>Log In - LegalHub</title>
+  <link rel="stylesheet" href="../styles/output.css">
+  <link rel="stylesheet" href="../styles/session-choice.css">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="../styles/dark-theme.css">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../scripts/auth/session-policy.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="../styles/password-visibility.css">
   <script defer src="../scripts/password-visibility.js"></script>
   <link rel="stylesheet" href="../styles/auth-layout.css">
+  <link rel="stylesheet" href="../styles/feedback.css">
+  <script src="../scripts/flash-receipt.js"></script>
 </head>
 
 <body class="lh-auth-page min-h-screen flex flex-col items-center justify-center px-4"
@@ -42,6 +47,7 @@
       <h1 id="lh-auth-title" class="lh-auth-heading">Welcome back.</h1>
       <p class="lh-auth-intro">Sign in with your verified email and password to continue your studies.</p>
 
+    <section id="device-login" hidden aria-label="Device reading"><p id="device-login-message" role="status"></p><button type="button" id="device-unlock" hidden>Unlock saved reading</button><a href="../study/">Open public study guides</a></section>
     <form id="login-form" class="space-y-4">
 
       <div>
@@ -74,7 +80,7 @@
         <a href="forgot-password.html" class="text-sm text-[#c98a1f] hover:underline">Forgot Password?</a>
       </div>
 
-      <p role="alert" id="error-msg" class="text-sm text-red-500 hidden"></p>
+      <p role="alert" id="error-msg" data-lh-tone="error" class="text-sm text-red-500 hidden"></p>
 
       <button type="submit" id="submit-btn"
         class="w-full py-3 rounded-full font-semibold text-gray-900 shadow-md transition"
@@ -103,7 +109,7 @@
     </figure>
   </main>
 
-  <script src="../scripts/auth/supabase-client.js"></script>
+    <script src="../scripts/auth/supabase-client.js"></script>
   <script src="../scripts/auth/account-routes.js"></script>
   <script>
     const form = document.getElementById("login-form");
@@ -115,13 +121,25 @@
     // A missing routing asset must never stop sign-in or forward an unchecked destination.
     const redirectTarget = routes?.returnPath(requested) || new URL("../index.html", window.location.href).pathname;
 
-    function showError(msg) {
+    if(window.LHSession?.offlinePage()) {
+      const P=window.LHSession, s=P.read(), box=document.getElementById('device-login'), unlock=document.getElementById('device-unlock'), status=document.getElementById('device-login-message');
+      status.dataset.lhTone='warning';box.hidden=false;form.hidden=true; status.textContent='Reconnect to sign in. Any saved reading stays on this device.';
+      if(s && Date.now()>=s.checked+30*86400000)status.textContent='Your 30-day offline window has ended. Sign in online to reopen your saved reading. No downloads were deleted.';
+      if(s && P.allowed(s.id,true)) {unlock.hidden=false;unlock.textContent='Continue saved reading';}
+      else if(s && P.enrolled(s.id) && Date.now()>=s.checked && Date.now()<s.checked+30*86400000){unlock.hidden=false;status.textContent='Your session ended. Use your device unlock to reopen saved reading only.';}
+      unlock.onclick=async()=>{unlock.disabled=true;try{if(!P.allowed(s.id,true))await P.unlock();window.location.replace(redirectTarget);}catch{status.dataset.lhTone='error';status.textContent='Unlock was not confirmed. Try again or sign in online. Your files are kept.';unlock.disabled=false;}};
+      addEventListener('online',()=>location.reload(),{once:true});
+      const probe=async()=>{if(!navigator.onLine || document.hidden)return;try{const r=await fetch(new URL('manifest.webmanifest?connection=1',P.root),{cache:'no-store',credentials:'omit',redirect:'error'});if(r.ok && (await r.json()).short_name==='LegalHub')location.reload();}catch{}};setInterval(probe,15000);addEventListener('focus',probe);
+    }
+    function showError(msg, tone = "error") {
       errorMsg.textContent = msg;
+      globalThis.LHTone?.(errorMsg, tone);
       errorMsg.classList.remove("hidden");
     }
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if(window.LHSession?.offlinePage())return;
       errorMsg.classList.add("hidden");
       submitBtn.disabled = true;
       submitBtn.textContent = "Logging in...";
@@ -130,19 +148,20 @@
       const password = document.getElementById("password").value;
 
       try {
-        const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
         if (error) {
           if (error.code === "email_not_confirmed" || /email not confirmed/i.test(error.message)) {
-            showError("Please confirm your email before logging in - check your inbox.");
+            showError("Please confirm your email before logging in - check your inbox.", "warning");
           } else if (error.code === "invalid_credentials" || /invalid login credentials/i.test(error.message)) {
             showError("Incorrect email or password. Please try again.");
           } else if (error.status === 429) {
-            showError("Too many attempts. Please wait before trying again.");
+            showError("Too many attempts. Please wait before trying again.", "warning");
           } else {
             showError("Unable to log in right now. Please try again.");
           }
           return;
         }
+        window.LHSession?.begin(data?.session?.user?.id);
       } catch {
         showError("Unable to reach the sign-in service. Please try again.");
         return;
@@ -169,6 +188,7 @@
     </span>
   </footer>
   <script>document.getElementById("footer-year").textContent = new Date().getFullYear();</script>
+
 
 </body>
 

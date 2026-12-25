@@ -227,9 +227,10 @@ export async function runInviteChecks({ context, origin, offline }) {
     assert.deepEqual(await flags(p), []);
     await offline(c, true);
     const res = await p.goto(origin + '/index.html');
-    assert.equal(res.status(), 503);
+    assert.equal(res.status(), 200);
     await noCard(p);
-    await p.getByRole('link', { name: 'Open public study guides' }).click();
+    await p.waitForURL('**/pages/login.html?redirect=*');
+    await p.getByRole('link', {name:'Open public study guides'}).click();
     await noCard(p);
     assert.deepEqual(await flags(p), []);
     await offline(c, false);

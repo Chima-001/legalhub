@@ -71,7 +71,7 @@
   }
 
   const PDF_JS_VERSION = '3.11.174';
-  pdfjsLib.GlobalWorkerOptions.workerSrc =
+  if(typeof pdfjsLib!=='undefined')pdfjsLib.GlobalWorkerOptions.workerSrc =
     `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDF_JS_VERSION}/pdf.worker.min.js`;
 
   const PDF_FOLDER = null; // no longer used - files now load via signed URLs from Supabase
@@ -142,7 +142,7 @@
     profileNote = document.createElement('p');
     profileNote.setAttribute('role', 'status');
     profileNote.textContent = 'Your study level is unavailable. Showing all levels and semesters; you can choose either filter.';
-    host.after(profileNote);
+    globalThis.LHTone?.(profileNote,'warning');host.after(profileNote);
   }
   let selectedSemester = requestedLevel === 'Relevant' ? 'all' : requestedSemester;
   let userChangedScope = false;
@@ -150,6 +150,7 @@
   let viewerId = null;
 
   async function loadUserFilters() {
+    if(globalThis.LHSession?.offlinePage()){viewerId=globalThis.LHSession.read()?.id;return;}
     const { data: { user } } = await supabaseClient.auth.getUser();
     if (!user) return;
     viewerId = user.id;
@@ -177,6 +178,13 @@
   }
 
   async function loadApprovedMaterials() {
+    if(globalThis.LHSession?.offlinePage()){
+      const S=window.LHShelf, all=await S.list(S.fence()), inv=all.find(x=>x.key==='library'), files=all.filter(x=>x.kind==='pdf' && x.binary>0);
+      const rows=new Map(files.map(x=>[x.id,x]));for(const x of inv?.rows || []) rows.set(x.id,x);
+      books=Array.from(rows.values(),m=>({...libraryBook({...m,file_name:m.title,material_name:m.title},null),localReady:files.some(f=>f.id===m.id)}));
+      libraryState='ready';document.getElementById('offline-status').textContent='Offline · showing the last saved catalogue. Read and download files saved on this device.';updateCourseFilters();return;
+    }
+    const shelf=window.LHReading, start=shelf?.ticket();
     const { data, error } = await supabaseClient
       .from("materials")
       .select("id, file_name, material_name, course, level, semester, storage_path")
@@ -184,6 +192,7 @@
 
     if (error || !Array.isArray(data)) throw Error('Approved materials unavailable');
 
+    if(shelf)void import('../pwa/reading-data.mjs').then(m=>shelf.save(start,'library',m.inventory(data))).catch(()=>{});
     const withUrls = await Promise.all(data.map(async (m) => {
       const { data: signed } = await supabaseClient.functions.invoke("r2-presign", {
         body: { action: "download", key: m.storage_path },
@@ -218,6 +227,7 @@
     const placeholder = container.querySelector('.cover-placeholder');
     const fallback = container.querySelector('.cover-fallback');
 
+    if(!filePath || typeof pdfjsLib==='undefined'){showFallback();return;}
     if (coverCache.has(book.materialId)) {
       const dataUrl = coverCache.get(book.materialId);
       const ctx = canvas.getContext('2d');
@@ -261,25 +271,6 @@
       if (placeholder) placeholder.style.display = 'none';
     }
   }
-
-  // ─── 5. DOWNLOAD HELPER ────────────────────────────────────────
-
-  window.downloadPDF = async function (filePath, fileName) {
-    try {
-      const response = await fetch(filePath);
-      const blob = await response.blob();
-      const blobUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = (fileName || 'document') + '.pdf';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(blobUrl);
-    } catch (err) {
-      alert('Could not download this file. Try again.');
-    }
-  };
 
   // ─── 6. BUILD UI COMPONENTS ────────────────────────────────────
 
@@ -339,7 +330,7 @@
       message.className = 'empty-state';
       message.setAttribute('role', 'status');
       message.textContent = libraryState === 'loading' ? 'Loading materials…' : 'Library temporarily unavailable. Please try again.';
-      grid.replaceChildren(message);
+      if(libraryState!=='loading')globalThis.LHTone?.(message,'error');grid.replaceChildren(message);
       return;
     }
     filteredBooks = books.filter(book => {
@@ -394,9 +385,10 @@
               <div class="book-meta">
                 <div class="book-title">${textHTML(book.materialName)}</div>
                 <span class="course-tag">${textHTML(courseLabel(book.courseName, catalog.filter(r => r.level === book.level && (book.semester === 'all' || r.semester === book.semester))))}</span>
+                ${book.localReady===false?'<small>Not saved · connect to read</small>':''}
                 <div class="book-actions">
-                  <button class="btn-read" type="button" data-book-action="read">📖 Read</button>
-                  <button class="btn-download" type="button" data-book-action="download">⬇ Download</button>
+                  <button class="btn-read" type="button" data-book-action="read" ${book.localReady===false?'disabled':''}>📖 Read</button>
+                  <button class="btn-download" type="button" data-book-action="download" ${book.localReady===false?'disabled':''}>⬇ Download</button>
                   <button class="btn-share" type="button" data-book-action="share" aria-label="Share material" title="Share material">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                       <path d="M12 16V4m0 0L7 9m5-5 5 5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"
@@ -505,7 +497,7 @@
 
   updateCourseFilters();
   // Keep explicit URL filters and approved old/archived materials, even if the optional list read fails.
-  import('./academic/catalog.mjs').then(m => m.readCatalog(supabaseClient)).then(rows => {
+  if(!globalThis.LHSession?.offlinePage())import('./academic/catalog.mjs').then(m => m.readCatalog(supabaseClient)).then(rows => {
     catalog = rows;
     updateCourseFilters();
   }).catch(() => {
@@ -525,7 +517,7 @@
     document.querySelector('dialog.library-editor[open]')?.close();
     if (!isAdmin) {
       document.querySelector('dialog.lh-review[open]')?.close();
-      document.getElementById('lh-moderation-result')?.remove();
+      document.getElementById('lh-moderation-result')?.remove();const n=document.getElementById('lh-library-action-error');if(n)n.textContent='';
     }
     if (libraryState === 'ready') render();
   }});
@@ -582,8 +574,8 @@
         globalThis.LHExpireReceipt?.(notice);
       } else alert(copied); // Older page markup, before the live region was added.
     } catch (error) {
-      if (error.name !== 'AbortError') {
-        alert('Could not share this material. Please copy the link from your browser.');
+      if (error.name !== 'AbortError' && ticket===shareAttempt) {
+        const msg='Could not share this material. Please copy the link from your browser.';if(notice){notice.textContent=msg;globalThis.LHExpireReceipt?.(notice,'','error');}else alert(msg);
       }
     }
   };
@@ -599,13 +591,18 @@
     if(!book)return;
     switch(button.dataset.bookAction){
       case 'menu': window.toggleKebabMenu(button);break;
-      case 'read': window.open(book.url,'_blank','noopener,noreferrer');break;
-      case 'download': await window.downloadPDF(book.url,book.materialName);break;
+      case 'read':
+      case 'download': {
+        const note=(msg,tone)=>{const el=document.getElementById('offline-status');if(!el)return;el.textContent=msg;if(tone==='success')globalThis.LHExpireReceipt?.(el);else globalThis.LHTone?.(el,tone);};
+        try { const {readApproved}=await import('../pwa/reader-actions.mjs');
+          await readApproved(supabaseClient,book,viewerId,button.dataset.bookAction==='download',note);
+        } catch {note('Reading tools unavailable. Reopen the Library online.','error');} break;
+      }
       case 'share': await window.shareMaterial(book.materialId,book.materialName);break;
       case 'edit':
       case 'delete': {
         if (!isAdmin || !moderator || reviewing) return;
-        const actor = moderator, ticket = menuEpoch, visible = () => ticket === menuEpoch && moderator === actor;
+        document.getElementById('lh-library-action-error').textContent='';const actor = moderator, ticket = menuEpoch, visible = () => ticket === menuEpoch && moderator === actor;
         const editing = button.dataset.bookAction === 'edit';
         reviewing = true;
         closeKebabMenus();
@@ -629,7 +626,7 @@
               books = books.filter(b => b.materialId !== book.materialId); updateCourseFilters();
             }
           }
-        } catch (error) { if (visible()) alert(error.message || 'Could not review the material. Reload to try again.'); }
+        } catch (error) { if (visible()) {const n=document.getElementById('lh-library-action-error');n.textContent=error.message || 'Could not review the material. Reload to try again.';globalThis.LHTone?.(n,'error');} }
         finally {
           reviewing = false;
           if (visible()) {

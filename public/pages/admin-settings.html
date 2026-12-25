@@ -28,8 +28,10 @@
     <script type="application/x-legalhub-view" data-view-src="../scripts/academic/term.js"></script>
     <script type="application/x-legalhub-view" data-view-src="../scripts/academic/admin-access.js"></script>
     <script type="application/x-legalhub-view" data-view-src="../scripts/academic/curriculum-editor.js"></script>
+    <script type="application/x-legalhub-view" data-module data-view-src="../scripts/academic/flash-editor.mjs"></script>
     <script type="application/x-legalhub-view" data-view-src="../scripts/academic/upload-email.js"></script>
     <script type="application/x-legalhub-view" data-view-src="../scripts/academic/admin-calendar.js"></script>
+    <link data-view-css="../styles/feedback.css" />
   </head>
   <body>
     <p id="private-offline" hidden>You’re offline. Reconnect or <a href="../index.html">return to LegalHub</a>.</p>
@@ -265,6 +267,9 @@
                     ><input id="course-code" maxlength="32" autocomplete="off"
                   /></label>
                 </div>
+                <label>Course units <small>· optional, positive whole numbers</small>
+                  <input id="course-units" type="text" pattern="[0-9]+" inputmode="numeric" placeholder="Units not set" />
+                </label>
                 <button type="button" class="secondary" id="course-create-curriculum" hidden>
                   Set up a curriculum first →
                 </button>
@@ -286,6 +291,17 @@
               <p id="course-status" class="tool-status" role="status"></p>
               <button type="button" id="course-reload" class="secondary">Reload list</button>
             </form>
+          </details>
+          <details id="panel-flashcards" class="tool-card" name="console-tool" hidden>
+            <summary><span class="tool-no" aria-hidden="true">FC</span><span class="tool-copy"><strong>Flashcards</strong><span>Publish your finished study images to the right course desk.</span></span><span class="tool-chevron" aria-hidden="true"></span></summary>
+            <div class="tool-body"><fieldset id="flash-controls"><legend>Course deck</legend>
+              <div class="fields"><label>Level<select id="flash-level"><option>100L</option><option>200L</option><option>300L</option><option>400L</option><option>500L</option></select></label><label>Semester<select id="flash-term"><option value="first">First semester</option><option value="second">Second semester</option></select></label></div>
+              <label>Course<select id="flash-course"></select></label><fieldset id="flash-fields" disabled><legend>Card details</legend>
+              <label>Card<select id="flash-card"></select></label><label>Finished image<input id="flash-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+              <img id="flash-preview" alt="Compressed card preview" style="display:block;max-width:min(100%,20rem);max-height:14rem;object-fit:contain" hidden>
+              <button type="button" id="flash-save">Add card</button> <button type="button" class="secondary" id="flash-earlier">Move earlier</button> <button type="button" class="secondary" id="flash-later">Move later</button> <button type="button" class="secondary" id="flash-delete">Delete card</button>
+              </fieldset><button type="button" class="secondary" id="flash-reload">Reload decks</button> <button type="button" class="secondary" id="flash-cleanup">Retry image cleanup</button></fieldset>
+              <p class="tool-status" id="flash-status" role="status"></p><p>Students see the images under <b>Course flashcards</b>, above the course list. <a id="flash-desk" href="./semester.html">View this semester desk →</a></p></div>
           </details>
           <details id="panel-roles" class="tool-card" name="console-tool" hidden>
             <summary>

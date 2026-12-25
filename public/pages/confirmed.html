@@ -21,8 +21,11 @@
   <title>Account Confirmed - LegalHub</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="../styles/dark-theme.css">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../scripts/auth/session-policy.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="../styles/auth-layout.css">
+  <link rel="stylesheet" href="../styles/feedback.css">
+  <script src="../scripts/flash-receipt.js"></script>
 </head>
 
 <body class="lh-auth-page min-h-screen flex flex-col items-center justify-center px-4"
@@ -63,7 +66,7 @@
   </main>
 
   <script src="../scripts/auth/signup-confirmation.js"></script>
-  <script src="../scripts/auth/supabase-client.js"></script>
+    <script src="../scripts/auth/supabase-client.js"></script>
   <script src="../scripts/auth/account-routes.js"></script>
   <footer class="mt-8 mb-2 flex flex-col items-center gap-2 text-xs text-gray-400">
     <span>&copy; <span id="footer-year"></span> LegalHub</span>

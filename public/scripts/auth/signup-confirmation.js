@@ -26,40 +26,41 @@
   let expected = signupReceipt(); // In memory only. Do not log, serialize, or forward it as a return target.
   if (!expected) {
     cleanAddress();
-    status.textContent = fallback;
+    status.textContent = fallback;globalThis.LHTone?.(status,'warning');
     return;
   }
   document.addEventListener('DOMContentLoaded', async () => {
     let done = false;
-    function stop(message) {
+    function stop(message,kind='error') {
       if (done) return;
       done = true;
       expected = null;
       cleanAddress();
-      status.textContent = message;
+      status.textContent = message;globalThis.LHTone?.(status,kind);
     }
-    const timeout = setTimeout(() => stop('Verification is taking longer than expected. You can sign in below instead.'), 12000);
+    const timeout = setTimeout(() => stop('Verification is taking longer than expected. You can sign in below instead.','warning'), 12000);
     try {
-      if (typeof supabaseClient === 'undefined' || !supabaseClient) return stop(fallback);
+      if (typeof supabaseClient === 'undefined' || !supabaseClient) return stop(fallback,'warning');
       // getSession waits for the SDK to finish handling the URL. Do not exchange the link twice.
       const initial = await supabaseClient.auth.getSession();
       cleanAddress();
       const session = initial.data?.session;
-      if (done || initial.error || !session?.user?.id || session.access_token !== expected) return stop(fallback);
+      if (done || initial.error || !session?.user?.id || session.access_token !== expected) return stop(fallback,'warning');
       const id = session.user.id;
       const verified = await supabaseClient.auth.getUser();
-      if (done || verified.error || verified.data?.user?.id !== id || !verified.data.user.email_confirmed_at) return stop(fallback);
+      if (done || verified.error || verified.data?.user?.id !== id || !verified.data.user.email_confirmed_at) return stop(fallback,'warning');
       // Read only the signed-in user's profile ID under RLS. Only the database trigger provisions profiles.
       const profile = await supabaseClient.from('users').select('id').eq('id', id).maybeSingle();
       if (done || profile.error || profile.data?.id !== id) {
         return stop('We could not verify your LegalHub profile yet. Try signing in; if the problem persists, contact the site owner.');
       }
       const current = await supabaseClient.auth.getSession();
-      if (done || current.error || current.data?.session?.user?.id !== id || current.data.session.access_token !== expected) return stop(fallback);
+      if (done || current.error || current.data?.session?.user?.id !== id || current.data.session.access_token !== expected) return stop(fallback,'warning');
       const destination = returnTo();
+      window.LHSession?.begin(id);
       localStorage.setItem('legalhub_login_time', String(Date.now()));
       localStorage.removeItem('legalhub_auth_redirect');
-      stop('Email confirmed. Opening LegalHub…');
+      stop('Email confirmed. Opening LegalHub…','success');
       window.location.replace(destination);
     } catch {
       stop('Could not finish the verification check. You can sign in below instead.');

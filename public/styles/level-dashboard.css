@@ -636,43 +636,12 @@ body::before {
     box-shadow: none;
 }
 
-.carousel-wrap {
-    margin: 26px 0 25px;
-    border: 1px solid rgba(255, 255, 255, .84);
-    border-radius: 20px;
-    box-shadow: 0 16px 36px rgba(17, 40, 107, .18);
-}
 
-.carousel-slide {
-    height: clamp(240px, 30vw, 360px);
-}
 
-.carousel-slide img {
-    object-fit: cover;
-    object-position: center;
-}
 
-.carousel-ctrl[hidden] {
-    display: none;
-}
 
-.carousel-slide img.carousel-image--top-crop {
-    height: 82%;
-    object-fit: cover;
-    object-position: center top;
-    background: #dfe5f2;
-}
 
-.carousel-slide .slide-overlay {
-    padding: 30px 38px 32px;
-}
 
-.carousel-slide .slide-overlay blockquote {
-    max-width: 680px;
-    font-family: 'DM Serif Display', serif;
-    font-size: 20px;
-    font-weight: 400;
-}
 
 .section-head {
     margin: 31px 2px 16px;
@@ -1179,17 +1148,8 @@ footer a {
         align-self: flex-start;
     }
 
-    .carousel-slide {
-        height: clamp(220px, 68vw, 300px);
-    }
 
-    .carousel-slide .slide-overlay {
-        padding: 18px 20px 21px;
-    }
 
-    .carousel-slide .slide-overlay blockquote {
-        font-size: 15px;
-    }
 
     .section-head h2 {
         font-size: 24px;
@@ -1223,13 +1183,7 @@ footer a {
         font-size: 11px;
     }
 
-    .carousel-slide {
-        height: clamp(210px, 72vw, 260px);
-    }
 
-    .carousel-slide .slide-overlay blockquote {
-        font-size: 13px;
-    }
 
     .level-intro h1 {
         font-size: 27px;

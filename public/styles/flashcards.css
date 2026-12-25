@@ -1,0 +1,378 @@
+/* The semester has one gallery, populated only with that desk's course images. */
+#desk-flashcards {
+  scroll-margin-block-start: var(--desk-header-offset, 13rem);
+  min-width: 0;
+  margin-block: 1.6rem 2rem;
+}
+#desk-flashcards[hidden],
+.flash-arrow[hidden] {
+  display: none !important;
+}
+.flash-retry {
+  margin-inline-start: 0.7rem;
+  padding: 0.45rem 0.7rem;
+  color: inherit;
+  border: 1px solid #748a9e;
+  background: transparent;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+.flash-head {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0 0 0.85rem;
+}
+.flash-head h2,
+.flash-modal-head h2 {
+  margin: 0;
+  color: var(--level-ink, #f5f7ff);
+  font:
+    400 clamp(1.45rem, 3.2vw, 2rem) / 1.15 'DM Serif Display',
+    Georgia,
+    serif;
+  letter-spacing: -0.025em;
+}
+.flash-head::after {
+  content: '';
+  height: 1px;
+  background: linear-gradient(90deg, #b69c68, #54657f50);
+  flex: 1;
+  align-self: center;
+  order: 1;
+}
+.flash-count {
+  order: 2;
+  color: var(--level-muted, #c3cee4);
+  font:
+    500 0.75rem/1.4 ui-monospace,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+.flash-stage {
+  position: relative;
+  min-width: 0;
+}
+.flash-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(260px, 30vw, 340px);
+  gap: 1rem;
+  width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  scrollbar-color: #536781 transparent;
+  padding: 3px 0 0.65rem;
+  box-sizing: border-box;
+  align-items: stretch;
+}
+.flash-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  scroll-snap-align: start;
+  border: 1px solid #394965;
+  border-radius: 0.85rem;
+  overflow: hidden;
+  background: transparent;
+  text-align: start;
+  color: var(--level-ink, #f5f7ff);
+  font: inherit;
+  cursor: zoom-in;
+  transition: border-color 0.18s ease;
+}
+.flash-tile:hover,
+.flash-tile:focus-visible {
+  border-color: var(--level-blue, #67e8f9);
+}
+/* The transparent sizer is layout-only. It retains the former 4:3 area plus exactly the
+   old wrapped footer height. There is no visible footer, overlay title or duplicate accessible name. */
+.flash-tile::before {
+  content: '';
+  flex: none;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+}
+.flash-picture {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.flash-picture img {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.flash-picture .flash-state,
+.flash-view .flash-state {
+  margin: 0.8rem;
+  text-align: center;
+  color: var(--level-muted, #c3cee4);
+  font:
+    500 0.85rem/1.4 system-ui,
+    sans-serif;
+}
+.flash-footprint {
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 0.33rem;
+  padding: 0.83rem 1rem 0.95rem;
+  width: 100%;
+  box-sizing: border-box;
+  border-top: 1px solid transparent;
+}
+.flash-footprint::before {
+  content: attr(data-name);
+  font:
+    650 1rem/1.32 'Manrope',
+    system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.flash-footprint[data-code]::after {
+  content: attr(data-code);
+}
+.flash-footprint[data-code]::after,
+.flash-code {
+  color: var(--folio-brass, #ecd199);
+  font:
+    600 0.72rem/1.45 'IBM Plex Mono',
+    ui-monospace,
+    monospace;
+  letter-spacing: 0.09em;
+  margin: 0;
+}
+/* Reveal an action over the photo; the cue is not a second or nested tap target. */
+.flash-cue {
+  position: absolute;
+  inset: auto 0 0;
+  min-height: 44px;
+  height: 35%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0 0.75rem 0.85rem;
+  box-sizing: border-box;
+  background: linear-gradient(0deg, #091323f5, #102239e8 48%, transparent);
+  color: var(--level-ink, #f5f7ff);
+  font: 650 0.78rem/1.2 var(--folio-mono, ui-monospace, monospace);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  pointer-events: none;
+  transform: translateY(101%);
+  transition: transform 0.23s ease-out;
+}
+.flash-cue::before {
+  content: '+';
+  font-size: 1.12em;
+  color: var(--folio-brass, #ecd199);
+}
+@media (hover: hover) {
+  .flash-tile:hover .flash-cue {
+    transform: translateY(0);
+  }
+}
+.flash-tile:focus-visible .flash-cue,
+.flash-tile:active .flash-cue,
+.flash-tile[data-pressed] .flash-cue {
+  transform: translateY(0);
+}
+.flash-tile[data-pressed] .flash-cue {
+  transition-duration: 0.12s;
+}
+.flash-zoom [hidden],
+.flash-tile [hidden] {
+  display: none !important;
+}
+.flash-arrow {
+  position: absolute;
+  z-index: 2;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  width: 46px;
+  height: 46px;
+  color: var(--level-blue, #67e8f9);
+  border: 1px solid #79bac9;
+  background: #101c30f0;
+  box-shadow: 0 3px 13px #0005;
+  font:
+    500 1.85rem/1 system-ui,
+    sans-serif;
+  top: 50%;
+}
+.flash-arrow.prev {
+  left: 10px;
+}
+.flash-arrow.next {
+  right: 10px;
+}
+.flash-arrow[aria-disabled='true']:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+.flash-arrow:focus-visible,
+.flash-track:focus-visible,
+.flash-tile:focus-visible,
+.flash-close:focus-visible {
+  outline: 2px solid var(--level-blue, #67e8f9);
+  outline-offset: 0;
+}
+/* The old 80% envelope is a ceiling, not a fixed rectangle. The image controls both dimensions. */
+.flash-zoom {
+  --limit-w: min(55rem, calc(80vw - 1.6rem));
+  --limit-h: min(70.4vh, 42.4rem);
+  --limit-h: min(70.4dvh, 42.4rem);
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: min(24rem, var(--limit-w));
+  height: fit-content;
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  color: #f5f7ff;
+  background: transparent;
+}
+.flash-zoom[data-image-ready] {
+  width: min(var(--limit-w), calc(max(1px, var(--limit-h) - var(--head-h, 4.5rem)) * var(--photo-ratio)));
+}
+.flash-zoom[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overscroll-behavior: contain;
+}
+.flash-zoom::backdrop {
+  background: #070d18da;
+}
+.flash-modal-head {
+  /* An unusually skinny scan still has a readable toolbar. It never forces empty strips beside the image. */
+  width: max(100%, min(13.5rem, var(--limit-w)));
+  flex: none;
+  box-sizing: border-box;
+  background: #101b2c;
+  border: 1px solid #4b5e77;
+  border-radius: 0.85rem 0.85rem 0 0;
+  padding: 0.7rem clamp(0.85rem, 2vw, 1.45rem);
+  border-bottom: 1px solid #31425b;
+  min-width: 0;
+  max-height: 32vh;
+  max-height: 32dvh;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.flash-modal-head > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.flash-modal-head h2 {
+  font-size: clamp(1.15rem, 2.5vw, 1.65rem);
+  overflow-wrap: anywhere;
+}
+.flash-modal-head .flash-code {
+  margin-top: 0.25rem;
+}
+.flash-close {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid #5c708c;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: #eff4ff;
+  cursor: pointer;
+  font: 600 0.86rem/1.25 system-ui;
+}
+.flash-view {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  line-height: 0;
+}
+.flash-view img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.flash-view .flash-state {
+  margin: 0;
+  padding: 1rem;
+  background: #101b2c;
+  line-height: 1.45;
+}
+@media (min-width: 990px) {
+  .flash-track {
+    grid-auto-columns: min(340px, calc((100% - 2rem) / 3));
+  }
+}
+/* Only a long rail at a genuinely wide viewport can use a fourth column. The rest of the desk stays aligned. */
+@media (min-width: 1460px) {
+  #desk-flashcards[data-wide-rail] {
+    --half-rail: min(44rem, calc(50vw - 3rem));
+    width: calc(var(--half-rail) + var(--half-rail));
+    margin-inline-start: calc(50% - var(--half-rail));
+  }
+  #desk-flashcards[data-wide-rail] .flash-track {
+    grid-auto-columns: min(340px, calc((100% - 3rem) / 4));
+  }
+}
+@media (max-width: 640px) {
+  .flash-track {
+    grid-auto-columns: min(84vw, 320px, calc(100% - 1rem));
+    gap: 0.75rem;
+  }
+  .flash-zoom {
+    --limit-w: calc(80vw - 0.8rem);
+    --limit-h: calc(80vh - 0.8rem);
+    --limit-h: calc(80dvh - 0.8rem);
+  }
+  .flash-modal-head {
+    padding: 0.5rem 0.75rem;
+  }
+  .flash-footprint {
+    padding: 0.68rem 0.8rem 0.8rem;
+  }
+  .flash-head {
+    gap: 0.65rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flash-tile,
+  .flash-cue,
+  .flash-arrow {
+    transition: none;
+  }
+}

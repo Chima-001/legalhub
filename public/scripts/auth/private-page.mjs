@@ -81,13 +81,14 @@ import './role-view.js';
   });
   try {
     // Keep the existing classic client binding shared by all page controllers.
-    await new Promise((ok, fail) => {
-      const script = document.createElement('script');
-      script.onload = ok;
-      script.onerror = fail;
-      script.src = new URL('./supabase-client.js', import.meta.url).href;
-      document.head.append(script);
-    });
+    for (const file of ['session-policy.js', 'supabase-client.js'])
+      await new Promise((ok, fail) => {
+        const script = document.createElement('script');
+        script.onload = ok;
+        script.onerror = fail;
+        script.src = new URL(file, import.meta.url).href;
+        document.head.append(script);
+      });
     window.LHRoleView.watch({ change, deny: goHome, privatePage: true });
   } catch {
     goHome();

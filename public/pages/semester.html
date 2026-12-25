@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- One runtime study desk. Native HTML templates below are filled only for the selected term. -->
-<html lang="en">
+<html lang="en" data-lh-surface="night">
 
 <head>
     <meta charset="UTF-8" />
@@ -28,10 +28,15 @@
             visibility: hidden;
         }
     </style>
+    <script src="../scripts/auth/session-policy.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../pwa/shelf.js"></script>
     <script src="../scripts/auth/supabase-client.js"></script>
     <script src="../scripts/avatar.js"></script>
     <script src="../scripts/auth/auth-guard.js"></script>
+    <link rel="stylesheet" href="../styles/flashcards.css" />
+  <link rel="stylesheet" href="../styles/feedback.css">
+  <script src="../scripts/flash-receipt.js"></script>
 </head>
 
 <body>
@@ -144,34 +149,9 @@
         </section>
         <p class="desk-announcement" id="desk-announcement" role="status" aria-live="polite" aria-atomic="true"></p>
 
-        <!-- ─── CAROUSEL ─── -->
-        <div class="carousel-wrap rise rise-3" role="region" aria-label="Legal inspiration carousel">
-            <div class="carousel-track" id="carouselTrack">
-                <div class="carousel-slide">
-                    <img src="../assets/images/law.png" alt="Law books and gavel" loading="lazy" />
-                    <div class="slide-overlay">
-                        <blockquote>The Nigerian legal system is a rich fusion of English common law, customary law, and
-                            Islamic law.</blockquote>
-                        <cite>— Legal Heritage of Nigeria</cite>
-                        <span class="slide-tag">Constitutional Law</span>
-                    </div>
-                </div>
-                <div class="carousel-slide">
-                    <img src="../assets/images/Statue of lady justice holding scales and a sword on a marble table.jpg"
-                        alt="Lady Justice statue" loading="lazy" />
-                    <div class="slide-overlay">
-                        <blockquote>Nigeria's legal framework continues to evolve, meeting the challenges of a modern
-                            society.</blockquote>
-                        <cite>— Legal Evolution</cite>
-                        <span class="slide-tag">Modern Law</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- controls -->
-            <button class="carousel-ctrl prev" id="carouselPrev" aria-label="Previous slide">‹</button>
-            <button class="carousel-ctrl next" id="carouselNext" aria-label="Next slide">›</button>
-        </div>
+        <p class="desk-offline"><a href="./pdf.html" data-library>Open the Library →</a> <span id="offline-status" role="status"></span></p>
+        <!-- Course artwork only. Empty at first paint, on a term switch, and when the desk has no cards. -->
+        <section id="desk-flashcards" hidden aria-label="Course flashcards"></section>
 
         <!-- ─── RECENT PANEL ─── -->
         <div class="panel" id="recent-panel" hidden>

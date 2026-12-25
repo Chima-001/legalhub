@@ -26,9 +26,6 @@ export async function checkCaseControls({ browser, role, uid }) {
         const subs = new Set();
         if (location.origin === 'https://fixture.invalid')
           localStorage.setItem('legalhub_login_time', String(Date.now()));
-        window.readerAuth = (id) => {
-          for (const fn of subs) fn('SIGNED_IN', { user: { id } });
-        };
         window.supabaseClient = {
           auth: {
             getUser: async () => ({ data: { user: await readerUser() } }),
@@ -76,6 +73,7 @@ export async function checkCaseControls({ browser, role, uid }) {
             body: '<svg xmlns="http://www.w3.org/2000/svg"/>',
           });
         if (u.origin === origin) {
+          if(name==='fixture-account')return r.fulfill({contentType:'text/html',body:'<title>Local test sign-in</title><script src="/public/scripts/auth/session-policy.js"></script>'});
           if (name === 'public/scripts/auth/supabase-client.js') return js();
           // Standalone copy uses Windows-style case in its legacy JS path. It is outside the published public/ tree.
           const alias = {
@@ -86,7 +84,7 @@ export async function checkCaseControls({ browser, role, uid }) {
           if (
             name === rel ||
             Object.hasOwn(alias, name) ||
-            /^public\/(?:styles\/(?:output|cases|password-visibility)\.css|scripts\/(?:cases|flash-receipt|password-visibility|auth\/(?:role-view|case-controls|auth-guard))\.js)$/.test(
+            /^public\/(?:styles\/(?:output|cases|feedback|password-visibility)\.css|scripts\/(?:cases|flash-receipt|password-visibility|auth\/(?:role-view|case-controls|auth-guard|session-policy))\.js)$/.test(
               name,
             )
           ) {
@@ -117,8 +115,8 @@ export async function checkCaseControls({ browser, role, uid }) {
         assert(await p.locator('#searchInput').isVisible());
       }
       assert(roles.includes(false));
-      who = 2;
-      await p.evaluate((id) => readerAuth(id), uid(2));
+      const switchAccount=async n=>{await p.waitForFunction(()=>document.documentElement.dataset.sessionView==='online');const next=await ctx.newPage();await next.goto(origin+'/fixture-account');who=n;const reload=p.waitForEvent('framenavigated',f=>f===p.mainFrame());await next.evaluate(id=>{window.LHSession.begin(id);},uid(n));await reload;await next.close();await p.bringToFront();await p.waitForFunction(id=>document.documentElement.dataset.sessionView==='online' && LHSession.read()?.id===id,uid(n));};
+      await switchAccount(2);
       await p.locator('#adminPanelBtn').click();
       await p.locator('#adminLoginArea').waitFor();
       assert(await p.locator('#adminDashboardArea').isHidden()); // Existing secondary check is still required.
@@ -127,8 +125,8 @@ export async function checkCaseControls({ browser, role, uid }) {
       await p.locator('#mobileMenuBtn').click();
       await p.locator('#mobileAdminBtn').click();
       await p.locator('#adminLoginArea').waitFor();
-      who = 3;
-      await p.evaluate((id) => readerAuth(id), uid(3));
+      await switchAccount(3);
+      await p.waitForFunction(()=>window.LHSession?.read()?.id.endsWith('000000000003') && document.documentElement.dataset.sessionView==='online');
       await p.locator('#adminModal').waitFor({ state: 'hidden' });
       assert(await p.locator('#mobileAdminBtn').isHidden());
       assert(await p.locator('#mobileMenuBtn').isHidden());
