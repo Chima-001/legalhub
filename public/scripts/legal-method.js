@@ -272,6 +272,8 @@ SECTION B
     const closeModalBtn = document.getElementById('closeModalBtn');
 
     function openModal(year) {
+      const shelf=window.LHReading;
+      if(shelf&&PAST_QUESTIONS[year])void shelf.save(shelf.ticket(),'questions:'+year,{kind:'questions',title:year+' · Legal Method past questions',text:PAST_QUESTIONS[year]});
       const text = PAST_QUESTIONS[year] || 'No questions available for this year.';
       modalTitle.textContent = `${year} · Legal Method`;
       

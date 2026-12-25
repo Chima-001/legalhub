@@ -6,14 +6,7 @@ const { test } = require('node:test'),
   path = require('node:path');
 const root = path.resolve(__dirname, '../../public'),
   text = (p) => fs.readFileSync(path.join(root, p), 'utf8');
-const keys = [
-  'study/index.html',
-  'pwa/study.css',
-  'pwa/register.js',
-  'manifest.webmanifest',
-  'pwa/lh-192.png',
-  'pwa/lh-512.png',
-];
+const keys = ["assets/images/Digital transformation in law.jpg", "assets/images/Golden statue of the Lady of Justice on a dark background that symbolizes the ju.jpg", "assets/images/Golf.webp", "assets/images/auth-balance-compact.webp", "assets/images/auth-balance.webp", "assets/images/cloper-logo-light.svg", "assets/images/cloper-logo.svg", "assets/images/favicon.svg", "assets/images/hill.jpeg", "assets/images/profile-picture2.webp", "index.html", "manifest.webmanifest", "pages/about.html", "pages/legal-method-past.html", "pages/login.html", "pages/pdf.html", "pages/profile.html", "pages/semester.html", "pwa/approved-source.mjs", "pwa/lh-192.png", "pwa/lh-512.png", "pwa/reader-actions.mjs", "pwa/reader.css", "pwa/reading-data.mjs", "pwa/register.js", "pwa/shelf.js", "pwa/study.css", "scripts/about.js", "scripts/academic/catalog.mjs", "scripts/academic/desk-data.mjs", "scripts/academic/desk-nav.mjs", "scripts/academic/desk-recents.mjs", "scripts/academic/flash-deck.mjs", "scripts/academic/home-calendar.js", "scripts/academic/profile-level.js", "scripts/academic/semester-desk.mjs", "scripts/academic/term.js", "scripts/auth/account-routes.js", "scripts/auth/auth-guard.js", "scripts/auth/device-storage.js", "scripts/auth/profile-session.js", "scripts/auth/role-view.js", "scripts/auth/session-policy.js", "scripts/auth/supabase-client.js", "scripts/avatar.js", "scripts/dashboard.js", "scripts/flash-receipt.js", "scripts/legal-method.js", "scripts/password-visibility.js", "scripts/pdfs.js", "study/index.html", "styles/about.css", "styles/auth-layout.css", "styles/dark-theme.css", "styles/feedback.css", "styles/flashcards.css", "styles/home.css", "styles/legal-method.css", "styles/level-dashboard.css", "styles/main.css", "styles/output.css", "styles/password-visibility.css", "styles/pdf-library.css", "styles/session-choice.css"];
 function fixture(mount = '/public/', fail = false) {
   const origin = 'https://fixture.invalid',
     scope = origin + mount,
@@ -103,19 +96,19 @@ function fixture(mount = '/public/', fail = false) {
     },
   };
 }
-test('Install seeds six packaged public assets, no network; cold failure is not a ready state', async () => {
+test('Install seeds only packaged public shells and assets, no network; cold failure is not a ready state', async () => {
   for (const mount of ['/', '/public/']) {
     const f = fixture(mount);
     await f.fire('install');
     const [[, cache]] = f.names;
-    assert.deepEqual([...cache.entries.keys()].sort(), keys.map((p) => f.scope + p).sort());
+    assert.deepEqual([...cache.entries.keys()].sort(), keys.map(p=>new URL(p,f.scope).href).sort());
     assert.equal(f.calls.length, 0);
     for (const k of keys) {
-      const res = await f.request(k);
+      const res = await cache.match(new URL(k,f.scope).href);
       const b = Buffer.from(await res.arrayBuffer());
       assert.deepEqual(
-        k.endsWith('.png') ? b.toString('base64') : b.toString().replace(/\r\n/g, '\n'),
-        k.endsWith('.png')
+        /\.(?:png|webp|jpe?g)$/.test(k) ? b.toString('base64') : b.toString().replace(/\r\n/g, '\n'),
+        /\.(?:png|webp|jpe?g)$/.test(k)
           ? fs.readFileSync(path.join(root, k)).toString('base64')
           : text(k).replace(/\r\n/g, '\n'),
       );
@@ -141,7 +134,7 @@ test('Only obsolete caches for this exact app and mount are cleared; eviction re
   const cache = [...f.names.values()].at(-1);
   cache.entries.delete(f.scope + 'study/index.html');
   assert.match(await (await f.request('study/')).text(), /Brief a case in six lines/);
-  assert.equal(cache.entries.size, 6);
+  assert.equal(cache.entries.size, keys.length);
   assert.equal(f.calls.length, 0);
 });
 test('Home goes to network, never a saved user dashboard; offline fallback only on fetch rejection, not 401/503', async () => {
@@ -158,19 +151,22 @@ test('Home goes to network, never a saved user dashboard; offline fallback only 
   f.network(() => {
     throw Error('fixture offline');
   });
-  assert.match(await (await f.request('index.html')).text(), /Keep studying offline/);
-  assert.equal([...f.names.values()][0].entries.size, 6);
+  for(const route of ['index.html','pages/pdf.html','pages/profile.html','pages/login.html','pages/semester.html?level=100L&semester=second','pages/legal-method-past.html']) {
+    const r=await f.request(route); assert.equal(r.status,200);assert.equal(r.headers.get('X-LegalHub-View'),'device');const html=await r.text();assert.match(html,/<html data-device-read/);assert.match(html,/session-policy.js/);assert(!/<script[^>]+src="https?:/i.test(html));
+  }
+  assert.equal((await f.request('offline/')).headers.get('Location'),f.scope+'pages/pdf.html');
+  assert.equal([...f.names.values()][0].entries.size, keys.length);
 });
-test('Private pages, GET queries, auth headers, cross-origin, ranges, signed resources and every write bypass the worker', async () => {
+test('Non-reading private pages, unreviewed queries, auth headers, cross-origin, ranges, signed resources and every write bypass the worker', async () => {
   const f = fixture();
   await f.fire('install');
   for (const p of [
-    'pages/profile.html',
-    'pages/pdf.html',
-    'pages/semester.html?level=300L',
+    'pages/pdf.html?access_token=fixture',
+    'pages/semester.html?level=300L&token=fixture',
     'pages/materials.html',
     'pages/admin-settings.html',
-    'pages/login.html',
+    'pages/admin-activity.html',
+    'rest/v1/rpc/lh_admin_activity',
     'pages/confirmed.html?code=fixture',
     'pages/update-password.html',
     'index.html?code=fixture',
@@ -202,7 +198,7 @@ test('Private pages, GET queries, auth headers, cross-origin, ranges, signed res
   );
   assert.equal(f.calls.length, 0);
   const [[, cache]] = f.names;
-  assert.equal(cache.entries.size, 6);
+  assert.equal(cache.entries.size, keys.length);
 });
 test('Manifest, icons, Home and guide links resolve at both deployment mounts; stable default install ID is the scoped start URL', () => {
   const manifest = JSON.parse(text('manifest.webmanifest')),

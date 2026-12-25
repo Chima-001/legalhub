@@ -1,0 +1,56 @@
+.library-read-status:not(:empty) {
+  width: min(95%, 70rem);
+  margin: 0.5rem auto;
+  padding: 0.5rem 0.8rem;
+  line-height: 1.5;
+  background: #f3f5ea;
+  color: #213b33;
+  border-inline-start: 3px solid #749485;
+}
+.library-read-status:empty {
+  margin: 0;
+  padding: 0;
+}
+.offline-pdf {
+  box-sizing: border-box;
+  width: min(95vw, 62rem);
+  max-height: 94vh;
+  margin: auto;
+  padding: 1rem;
+  border: 1px solid #829083;
+  color: #172e2b;
+  background: #fffcf5;
+}
+.offline-pdf::backdrop {
+  background: #152923ca;
+}
+.offline-pdf a {
+  display: inline-block;
+  margin: 0.5rem 1rem;
+}
+.offline-pdf object {
+  width: 100%;
+  height: 65vh;
+  border: 0;
+  margin-top: 0.5rem;
+}
+.desk-offline {
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+.desk-offline a {
+  color: inherit;
+}
+html[data-device-read] .upload-link,
+html[data-device-read] a[href$='materials.html'] {
+  opacity: 0.65;
+}
+html[data-device-read] body::before {
+  content: 'Offline · saved on this device';
+  display: block;
+  background: #24394b;
+  color: #fff;
+  text-align: center;
+  font: 600 0.8rem/1.4 system-ui;
+  padding: 0.45rem;
+}

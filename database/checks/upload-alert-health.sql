@@ -11,5 +11,7 @@ SELECT count(*) AS captured_uploads, count(*) FILTER(WHERE attempts=0) AS not_at
  count(*) FILTER(WHERE next_attempt_at IS NULL AND EXISTS(SELECT FROM legalhub_console.upload_alert_targets t WHERE t.material_id=e.material_id AND t.outcome='waiting')) AS parked_with_pending_targets,
  count(*) FILTER(WHERE NOT EXISTS(SELECT FROM legalhub_console.upload_alert_targets t WHERE t.material_id=e.material_id)) AS no_targets FROM legalhub_console.upload_alerts e;
 SELECT count(*) FILTER(WHERE outcome='accepted' AND provider_id IS NOT NULL) AS provider_acceptances,
- count(*) FILTER(WHERE outcome='waiting') AS waiting_recipients,count(*) FILTER(WHERE outcome='revoked') AS no_longer_admin FROM legalhub_console.upload_alert_targets;
+ count(*) FILTER(WHERE outcome='waiting') AS waiting_recipients,count(*) FILTER(WHERE outcome='revoked') AS no_longer_admin,
+ count(*) FILTER(WHERE outcome='paused') AS paused_by_preference,
+ count(*) FILTER(WHERE outcome='paused' AND first_attempt_at IS NOT NULL) AS paused_after_an_attempt FROM legalhub_console.upload_alert_targets;
 SELECT r.status,r.end_time FROM cron.job_run_details r JOIN cron.job j USING(jobid) WHERE j.jobname='legalhub_upload_dispatch' ORDER BY r.start_time DESC LIMIT 1;

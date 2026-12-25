@@ -1,16 +1,74 @@
-/* LegalHub public reading only. No runtime network response is written to Cache Storage.
- * Authenticated pages, API traffic, signed URLs, PDFs and writes are not offline routes. */
+/* LegalHub static reading shells only. No runtime network response is written to Cache Storage.
+ * Only allowlisted source templates can fall back; no authenticated network response or private bytes enter this cache. */
 'use strict';
 importScripts('./pwa/public-pack.js');
 const root = new URL(self.registration.scope),
   pack = self.LH_PUBLIC_STUDY;
 const allowed = new Set([
-  'study/index.html',
-  'pwa/study.css',
-  'pwa/register.js',
+  'pwa/approved-source.mjs',
+  'assets/images/Digital transformation in law.jpg',
+  'assets/images/Golden statue of the Lady of Justice on a dark background that symbolizes the ju.jpg',
+  'assets/images/Golf.webp',
+  'assets/images/auth-balance-compact.webp',
+  'assets/images/auth-balance.webp',
+  'assets/images/cloper-logo-light.svg',
+  'assets/images/cloper-logo.svg',
+  'assets/images/favicon.svg',
+  'assets/images/hill.jpeg',
+  'assets/images/profile-picture2.webp',
+  'index.html',
   'manifest.webmanifest',
+  'pages/about.html',
+  'pages/legal-method-past.html',
+  'pages/login.html',
+  'pages/pdf.html',
+  'pages/profile.html',
+  'pages/semester.html',
   'pwa/lh-192.png',
   'pwa/lh-512.png',
+  'pwa/reader-actions.mjs',
+  'pwa/reader.css',
+  'pwa/reading-data.mjs',
+  'pwa/register.js',
+  'pwa/shelf.js',
+  'pwa/study.css',
+  'scripts/about.js',
+  'scripts/academic/catalog.mjs',
+  'scripts/academic/desk-data.mjs',
+  'scripts/academic/desk-nav.mjs',
+  'scripts/academic/desk-recents.mjs',
+  'scripts/academic/flash-deck.mjs',
+  'scripts/academic/home-calendar.js',
+  'scripts/academic/profile-level.js',
+  'scripts/academic/semester-desk.mjs',
+  'scripts/academic/term.js',
+  'scripts/auth/account-routes.js',
+  'scripts/auth/auth-guard.js',
+  'scripts/auth/device-storage.js',
+  'scripts/auth/profile-session.js',
+  'scripts/auth/role-view.js',
+  'scripts/auth/session-policy.js',
+  'scripts/auth/supabase-client.js',
+  'scripts/avatar.js',
+  'scripts/dashboard.js',
+  'scripts/flash-receipt.js',
+  'scripts/legal-method.js',
+  'scripts/password-visibility.js',
+  'scripts/pdfs.js',
+  'study/index.html',
+  'styles/about.css',
+  'styles/auth-layout.css',
+  'styles/dark-theme.css',
+  'styles/feedback.css',
+  'styles/flashcards.css',
+  'styles/home.css',
+  'styles/legal-method.css',
+  'styles/level-dashboard.css',
+  'styles/main.css',
+  'styles/output.css',
+  'styles/password-visibility.css',
+  'styles/pdf-library.css',
+  'styles/session-choice.css',
 ]);
 const assets = new Map(pack.entries.map((e) => [e.key, e]));
 if (
@@ -23,23 +81,31 @@ if (
 const prefix = 'legalhub:public-study:' + encodeURIComponent(root.pathname) + ':',
   cacheName = prefix + '1-' + pack.revision;
 const absolute = (key) => new URL(key, root).href;
-function built(key) {
+function built(key, device = false) {
   const e = assets.get(key);
-  return new Response(e.binary ? Uint8Array.from(atob(e.body), (c) => c.charCodeAt(0)) : e.body, {
-    headers: {
-      'Content-Type': e.type,
-      'Cache-Control': 'no-cache',
-      'X-Content-Type-Options': 'nosniff',
-      'Referrer-Policy': 'no-referrer',
-      'X-LegalHub-Public-Study': pack.revision,
-      ...(e.type.startsWith('text/html')
-        ? {
-            'Content-Security-Policy':
-              "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'",
-          }
-        : {}),
-    },
-  });
+  let body = e.binary ? Uint8Array.from(atob(e.body), (c) => c.charCodeAt(0)) : e.body;
+  const headers = {
+    'Content-Type': e.type,
+    'Cache-Control': 'no-cache',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'X-LegalHub-Public-Study': pack.revision,
+  };
+  if (e.type.startsWith('text/html')) {
+    headers['Content-Security-Policy'] =
+      "default-src 'none'; script-src 'self' " +
+      (e.scripts || []).join(' ') +
+      "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src blob:; frame-src blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'";
+    if (device) {
+      headers['Cache-Control'] = 'no-store';
+      headers['X-LegalHub-View'] = 'device';
+      body = body
+        .replace(/<html(?=[\s>])/i, '<html data-device-read')
+        .replace(/<script\b[^>]*\bsrc="https?:[^>]*>[\s\S]*?<\/script>/gi, '')
+        .replace(/<link\b[^>]*href="https?:[^>]*>/gi, '');
+    }
+  }
+  return new Response(body, { headers });
 }
 self.addEventListener('install', (event) =>
   event.waitUntil(
@@ -73,20 +139,38 @@ async function publicFile(key) {
   }
   return built(key);
 }
-function offlineHome() {
-  return new Response(
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Offline · LegalHub</title><style>*{box-sizing:border-box}body{margin:0;background:#faf8f1;color:#182b40;font:1rem/1.6 system-ui}main{max-width:34rem;margin:12vh auto;padding:1.8rem}small{font-weight:700;letter-spacing:.12em;color:#705326}h1{font:500 2.5rem/1.05 Georgia,serif}a{display:inline-block;background:#203a4b;color:white;padding:.75rem 1rem;border-radius:.3rem}a:focus-visible{outline:3px solid #447ad1;outline-offset:3px}</style></head><body><main><small>LEGALHUB / OFFLINE</small><h1>Keep studying offline.</h1><p>Home needs a connection. You can still read the public study guides on this device. Your profile, course Library and admin pages have not been saved by the app.</p><a href="./study/">Open public study guides</a><p>For sign-in, confirmation or your own account, reconnect and reload this address.</p></main></body></html>`,
-    {
-      status: 503,
-      headers: {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'no-store',
-        'Referrer-Policy': 'no-referrer',
-        'Content-Security-Policy':
-          "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
-      },
-    },
-  );
+// Only reviewed reading navigation may fall back; callbacks, private/admin routes, writes,
+// cross-origin and signed network responses never enter the app cache.
+function fallback(rel, u) {
+  const key = rel === '' ? 'index.html' : rel.endsWith('.html') ? rel : rel + '.html',
+    q = u.searchParams;
+  if (!allowed.has(key) || !assets.get(key).type.startsWith('text/html') || key === 'study/index.html')
+    return null;
+  const permitted =
+    key === 'pages/pdf.html'
+      ? ['level', 'semester', 'course', 'material']
+      : key === 'pages/semester.html'
+        ? ['level', 'semester']
+        : key === 'pages/login.html'
+          ? ['redirect']
+          : [];
+  if ([...q.keys()].some((k) => !permitted.includes(k) || q.getAll(k).length !== 1)) return null;
+  if (key === 'pages/login.html' && q.has('redirect')) {
+    let to;
+    try {
+      to = new URL(q.get('redirect'), root);
+    } catch {
+      return null;
+    }
+    if (
+      to.origin !== root.origin ||
+      !to.pathname.startsWith(root.pathname) ||
+      to.hash.includes('=') ||
+      /(?:token|code|error)[^&=]*=/i.test(to.search)
+    )
+      return null;
+  }
+  return key;
 }
 self.addEventListener('fetch', (event) => {
   const req = event.request,
@@ -95,24 +179,44 @@ self.addEventListener('fetch', (event) => {
     req.method !== 'GET' ||
     u.origin !== root.origin ||
     !u.pathname.startsWith(root.pathname) ||
-    u.search ||
     u.username ||
     u.password ||
     ['authorization', 'apikey', 'range', 'x-client-info'].some((h) => req.headers.has(h))
   )
     return;
-  const rel = u.pathname.slice(root.pathname.length);
-  if (req.mode === 'navigate' && ['', 'index', 'index.html'].includes(rel)) {
-    // Do not mask an actual 401, 403, 404 or server error and never cache this response.
-    event.respondWith(fetch(req, { cache: 'no-store' }).catch(offlineHome));
+  let rel;
+  try {
+    rel = decodeURI(u.pathname.slice(root.pathname.length));
+  } catch {
     return;
   }
-  if (rel === 'study' && req.mode === 'navigate') {
-    event.respondWith(Response.redirect(absolute('study/'), 302));
-    return;
+  if (req.mode === 'navigate') {
+    if (['offline', 'offline/', 'offline/index.html'].includes(rel) && !u.search) {
+      event.respondWith(Response.redirect(absolute('pages/pdf.html'), 302));
+      return;
+    }
+    const key = fallback(rel, u);
+    if (key) {
+      event.respondWith(fetch(req, { cache: 'no-store' }).catch(() => built(key, true)));
+      return;
+    }
+    if (rel === 'study' && !u.search) {
+      event.respondWith(Response.redirect(absolute('study/'), 302));
+      return;
+    }
   }
+  if (u.search || /(?:^index|^pages\/)/.test(rel)) return;
   const key = rel === 'study/' ? 'study/index.html' : rel;
-  if (allowed.has(key)) event.respondWith(publicFile(key));
+  if (!allowed.has(key)) return;
+  // Public guides remain self-contained. Reading-page assets prefer current same-origin source.
+  // A network failure serves reviewed build bytes, never the last network response.
+  if (
+    key.startsWith('study/') ||
+    key.startsWith('pwa/lh-') ||
+    ['pwa/register.js', 'pwa/study.css', 'manifest.webmanifest'].includes(key)
+  )
+    event.respondWith(publicFile(key));
+  else event.respondWith(fetch(req, { cache: 'no-cache' }).catch(() => publicFile(key)));
 });
 // Readiness only. No message accepts a URL, email, token, cache body, queued operation or command to delete data.
 self.addEventListener('message', (event) => {
@@ -134,7 +238,12 @@ self.addEventListener('message', (event) => {
           ready = true;
         }
       } catch {}
-      event.ports[0].postMessage({ type: 'LH_STUDY_STATUS', ready, revision: pack.revision });
+      event.ports[0].postMessage({
+        type: 'LH_STUDY_STATUS',
+        reading: 1,
+        ready,
+        revision: pack.revision,
+      });
     })(),
   );
 });

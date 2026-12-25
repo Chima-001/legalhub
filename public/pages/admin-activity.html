@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>LegalHub</title>
+    <style>[hidden] { display: none !important; }</style>
+    <script>
+      // A pretty-URL host may keep a trailing slash. Resolve assets against the page, not a fake directory.
+      if (location.pathname.endsWith('/')) {
+        const base = document.createElement('base');
+        base.href = location.origin + location.pathname.replace(/\/+$/, '');
+        document.head.append(base);
+      }
+    </script>
+    <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg" />
+    <link data-view-css="../styles/admin-settings.css" />
+    <link data-view-css="../styles/admin-activity.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script type="module">
+      import(new URL('../scripts/auth/private-page.mjs', document.baseURI).href)
+        .catch(() => location.replace(new URL('../index.html', document.baseURI).href));
+    </script>
+    <noscript><meta http-equiv="refresh" content="0;url=../index.html" /></noscript>
+    <script type="application/x-legalhub-view" data-view-src="../scripts/flash-receipt.js"></script>
+    <script type="application/x-legalhub-view" data-view-src="../scripts/academic/admin-activity.js"></script>
+    <link data-view-css="../styles/feedback.css" />
+  </head>
+  <body>
+    <p id="private-offline" hidden>You’re offline. Reconnect or <a href="../index.html">return to LegalHub</a>.</p>
+    <div id="private-view" hidden inert></div>
+    <template id="private-template">
+    <header class="mast">
+      <a class="brand" href="../index.html"><span class="monogram" aria-hidden="true">LH</span>LegalHub</a>
+    </header>
+    <main class="history">
+      <nav class="history-nav" aria-label="Workspace navigation">
+        <button type="button" id="activity-back" class="history-back">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4m5.5-5.5L4 10l5.5 5.5" /></svg>
+          Back
+        </button>
+      </nav>
+      <div id="history-heading" hidden>
+        <p class="eyebrow">Administration <span>/</span> Records</p>
+        <h1>Activity history</h1>
+        <p class="intro">See who made a change, what it affected and when it was recorded.</p>
+      </div>
+      <div id="history-gate" class="history-gate">
+        <p role="status" id="history-message">Opening LegalHub…</p>
+        <div class="history-gate-actions">
+          <a href="../index.html" id="history-home">Return to LegalHub</a>
+          <button type="button" class="secondary" id="history-retry" hidden>Try again</button>
+        </div>
+      </div>
+      <section id="register" class="register" aria-labelledby="register-title" hidden>
+        <header class="reg-top">
+          <div>
+            <p class="overline">Administrator records</p>
+            <h2 id="register-title" tabindex="-1">Change log</h2>
+          </div>
+          <span class="seal"
+            ><svg
+              width="13"
+              height="15"
+              viewBox="0 0 14 16"
+              fill="none"
+              aria-hidden="true"
+              stroke="currentColor"
+              stroke-width="1.4"
+            >
+              <rect x="2" y="7" width="10" height="7" rx="2" />
+              <path d="M4 7V5a3 3 0 0 1 6 0v2" /></svg
+            >Read only</span
+          >
+        </header>
+        <div class="reg-tools">
+          <label for="history-filter"
+            >Activity type
+            <select id="history-filter">
+              <option value="">All activity</option>
+              <option value="material">Materials</option>
+              <option value="calendar">Calendar</option>
+              <option value="course">Courses</option>
+              <option value="curriculum">Curricula</option>
+              <option value="admin">Admin access</option>
+              <option value="upload_email">Email settings</option>
+            </select>
+          </label>
+          <button type="button" id="history-refresh" class="reg-button">Refresh</button>
+        </div>
+        <div class="reg-strip">
+          <p id="history-summary" role="status" aria-atomic="true"></p>
+          <span>Lagos time · WAT</span>
+        </div>
+        <ol id="history-list" class="reg-list" aria-label="Recorded changes, newest first"></ol>
+        <div class="reg-tail" id="history-tail" hidden>
+          <p id="history-tail-note" tabindex="-1"></p>
+          <button type="button" class="reg-button" id="history-more" aria-controls="history-list" hidden>
+            <span id="history-more-label">Load more</span>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              aria-hidden="true"
+            >
+              <path d="M8 2v10M3.5 8l4.5 4.5L12.5 8" />
+            </svg>
+          </button>
+        </div>
+      </section>
+      <details id="history-about" class="reg-notes" hidden>
+        <summary>What is recorded here?</summary>
+        <p>
+          Confirmed moderation, calendar, course, curriculum, access and email-setting changes are recorded by
+          the server.
+        </p>
+        <p>
+          History starts when logging is enabled. Earlier actions are not imported. Each entry includes the date and time, the actor’s name and email, the affected item, and a brief description of the change.
+        </p>
+      </details>
+    </main>
+    <footer class="admin-footer">
+      <div class="footer-identity">
+        <a class="brand footer-brand" href="../index.html" aria-label="LegalHub home">
+          <span class="brand-mark" aria-hidden="true">LH</span><span class="footer-word">LegalHub</span>
+        </a>
+        <span class="footer-services">Academic services</span>
+      </div>
+      <a class="footer-credit" href="https://clopertechnologies.me" target="_blank" rel="noopener noreferrer" aria-label="Cloper Technologies">
+        <span>Powered by</span>
+        <img src="../assets/images/cloper-logo.svg" width="220" height="32" alt="Cloper Technologies" />
+      </a>
+    </footer>
+    </template>
+  </body>
+</html>

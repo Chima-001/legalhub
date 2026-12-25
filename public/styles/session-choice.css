@@ -1,0 +1,216 @@
+#device-session,
+#device-storage {
+  margin: 0 0 2rem;
+  padding: clamp(1.15rem, 4vw, 2rem);
+  border: 1px solid #dfcfad;
+  border-radius: 1rem;
+  background: var(--night-800, #151f36);
+  color: var(--ink-strong, #f7f9ff);
+  margin-top: 1.5rem;
+  border-color: var(--line-dark, #34405e);
+}
+#device-session .session-kicker,
+#device-storage .session-kicker {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-weight: 700;
+  color: var(--gold, #ffd166);
+}
+#device-session h2,
+#device-storage h2 {
+  font-size: 1.4rem;
+  font-weight: 700;
+  margin: 0.25rem 0 1rem;
+}
+#session-options {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+#session-options legend {
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+.session-segments {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  max-width: 27rem;
+  padding: 4px;
+  gap: 3px;
+  background: var(--night-950, #080d1b);
+  border-radius: 0.85rem;
+  border: 1px solid var(--line-dark, #34405e);
+}
+.session-segments label {
+  position: relative;
+  cursor: pointer;
+}
+.session-segments input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.session-segments span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  text-align: center;
+  padding: 0.25rem;
+  font: 600 0.88rem/1.15 system-ui;
+  border-radius: 0.65rem;
+  color: var(--ink-muted, #aeb9d1);
+}
+.session-segments input:checked + span {
+  background: var(--gold, #ffd166);
+  color: #151b27;
+  box-shadow: 0 1px 3px #0003;
+}
+.session-segments input:focus-visible + span {
+  outline: 3px solid #b87916;
+  outline-offset: 2px;
+  outline-color: var(--cyan, #67e8f9);
+}
+#session-hint,
+#session-status {
+  font-size: 0.86rem;
+  line-height: 1.55;
+  margin: 0.65rem 0;
+  color: var(--ink-muted, #aeb9d1);
+}
+#enroll-reading,
+#device-unlock {
+  padding: 0.6rem 0.9rem;
+  min-height: 44px;
+  border: 1px solid #b59f71;
+  border-radius: 0.6rem;
+  font-weight: 650;
+  background: transparent;
+  color: var(--gold, #ffd166);
+  border-color: #7b724e;
+}
+#device-login {
+  padding: 1rem;
+  border: 1px solid #dfcfad;
+  border-radius: 0.8rem;
+}
+#device-login a {
+  display: block;
+  margin: 0.8rem 0;
+}
+.device-local [data-online-profile],
+[data-device-read] [data-online-profile] {
+  display: none !important;
+}
+[hidden] {
+  display: none !important;
+}
+#session-status:empty {
+  display: none;
+}
+
+/* Keep the account action separate from its storage explanation on every viewport. */
+#logout-btn {
+  margin-block-start: 1.25rem;
+}
+
+#device-storage {
+  scroll-margin-top: 1rem;
+}
+#device-storage .storage-intro {
+  color: var(--ink-muted, #b7c3d9);
+  font-size: 0.94rem;
+  line-height: 1.55;
+  max-width: 60ch;
+  margin: 0 0 1rem;
+}
+#device-files {
+  border: 1px solid var(--line-dark, #34405e);
+  background: var(--night-950, #091020);
+  border-radius: 0.8rem;
+}
+#device-files summary {
+  padding: 0.8rem 1rem;
+  cursor: pointer;
+  color: var(--ink-strong, #f7f9ff);
+  font-weight: 650;
+  min-height: 44px;
+}
+#device-files summary::marker {
+  color: var(--gold, #ffd166);
+}
+#device-files[open] summary {
+  border-bottom: 1px solid var(--line-dark, #34405e);
+}
+.storage-body {
+  padding: 0.8rem 1rem 1rem;
+}
+#saved-size {
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--ink-muted, #b7c3d9);
+}
+#saved-files {
+  list-style: none;
+  margin: 0.45rem 0;
+  padding: 0;
+  max-height: min(48vh, 24rem);
+  overflow: auto;
+}
+#saved-files li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  border-bottom: 1px solid var(--line-dark, #34405e);
+  padding: 0.55rem 0;
+}
+#saved-files .storage-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+#saved-files small {
+  display: block;
+  color: var(--ink-muted, #b7c3d9);
+  font-size: 0.78rem;
+  font-weight: 400;
+  margin-top: 0.1rem;
+}
+#device-files button {
+  flex: none;
+  min-height: 44px;
+  border: 1px solid #4b6075;
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  font: 600 0.85rem/1.25 system-ui;
+  cursor: pointer;
+  color: #dce7f4;
+  background: #16263a;
+}
+#device-files button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+#device-files #clear-saved {
+  color: #f2b8c2;
+  border-color: #614858;
+  background: transparent;
+  margin-top: 0.5rem;
+}
+#device-files :is(button, summary):focus-visible,
+.storage-anchor:focus-visible {
+  outline: 2px solid var(--cyan, #67e8f9);
+  outline-offset: 2px;
+}
+#storage-result:not(:empty) {
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+}
+.storage-anchor {
+  color: var(--gold, #ffd166);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}

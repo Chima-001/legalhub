@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  if(globalThis.LHSession?.offlinePage())return;
   const $ = (id) => document.getElementById(id);
   const select = $('level-select'),
     begin = $('save-level-btn'),
@@ -20,7 +21,7 @@
     confirmation.value = '';
     apply.disabled = true;
   }
-  async function load(message = '') {
+  async function load(message = '', receipt = false) {
     const current = ++epoch;
     uid = null;
     year = null;
@@ -30,6 +31,7 @@
     $('display-level').textContent = 'Loading…';
     $('level-session-hint').textContent = 'Loading the academic session…';
     status.textContent = message;
+    if (receipt) globalThis.LHExpireReceipt?.(status);else if(message)globalThis.LHTone?.(status,'error');
     try {
       const identity = await supabaseClient.auth.getUser();
       const id = identity.data?.user?.id;
@@ -44,7 +46,7 @@
         $('level-session-hint').textContent = ['PGRST202', '42883'].includes(error?.code)
           ? 'Level editing is unavailable until the site enables or refreshes the level service. Your level has not been changed.'
           : 'Level editing is unavailable because your session could not be verified. Reconnect and reload Profile to retry.';
-        return;
+        globalThis.LHTone?.($('level-session-hint'),'warning');return;
       }
       if (data.account_id !== id) throw Error('changed');
       uid = id;
@@ -58,7 +60,7 @@
     } catch {
       if (current === epoch) {
         $('display-level').textContent = 'Unavailable';
-        $('level-session-hint').textContent = 'Could not load your academic level. Reload to retry.';
+        $('level-session-hint').textContent = 'Could not load your academic level. Reload to retry.';globalThis.LHTone?.($('level-session-hint'),'error');
       }
     }
   }
@@ -110,7 +112,7 @@
       const result = await supabaseClient.rpc('set_my_academic_level', args);
       if (snapshot !== epoch) return;
       if (result.error || result.data !== args.p_level) throw Error('unconfirmed');
-      await load(`Saved ${args.p_level} for ${args.p_session_year}/${args.p_session_year + 1}.`);
+      await load(`Saved ${args.p_level} for ${args.p_session_year}/${args.p_session_year + 1}.`, true);
     } catch {
       if (snapshot === epoch)
         await load('Could not confirm the change. Check your level and session before trying again.');

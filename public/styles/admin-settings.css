@@ -99,6 +99,33 @@ main {
   gap: 0.65rem;
   color: #775324;
 }
+/* A single text utility, not a disclosure, tab or card. Its parent is the existing admin gate. */
+.workspace-topline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .15rem .85rem;
+}
+.workspace-topline .workspace-context { display: inline-flex; align-items: center; gap: .65rem; color: inherit; }
+.workspace-context b { color: #9c9584; font-weight: inherit; }
+.history-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  margin-inline-start: auto;
+  min-block-size: 44px;
+  color: #28494c;
+  font: 650 clamp(.82rem, 1.2vw, .93rem)/1.3 var(--sans);
+  text-decoration: none;
+}
+.history-shortcut svg { flex: none; }
+.history-shortcut span { text-decoration: underline; text-decoration-color: #96aaa4; text-underline-offset: .24em; }
+.history-shortcut:hover span, .history-shortcut:focus-visible span { text-decoration-color: currentColor; }
+@media (max-width: 28rem) {
+  .workspace-topline .workspace-context { display: none; }
+  .workspace-topline .eyebrow::before { width: 1rem; }
+}
 .eyebrow::before {
   content: '';
   width: 1.8rem;
@@ -413,42 +440,191 @@ footer span {
 #roster-status:not(:empty) { margin-top: .75rem; }
 #roster-refresh { min-height: 44px; }
 
-/* Footer brand — exact match to index.html / home.css */
-footer .brand {
+/* A personal preference, separate from site-wide admin tools. On/Off is also written out. */
+.personal-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .35rem 1.25rem;
+  align-items: center;
+  margin-top: clamp(1.25rem, 3vw, 2rem);
+  padding: clamp(1rem, 2.5vw, 1.6rem);
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  background: #fffefb;
+}
+.personal-setting .overline { grid-column: 1 / -1; color: #795520; }
+.personal-setting h2 { font: 500 clamp(1.25rem, 3vw, 1.65rem)/1.2 var(--serif); }
+.personal-setting .tool-hint, .personal-setting .tool-status { grid-column: 1 / -1; }
+.mail-actions { justify-self: end; }
+#upload-email-reload, #upload-email-switch { min-height: 44px; }
+#upload-email-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .35rem .5rem;
+  border: 1px solid transparent;
+  border-radius: .5rem;
   color: var(--ink);
-  font-size: 11px;
-  gap: 10px;
-  font-weight: 800;
-  letter-spacing: -.04em;
+  background: transparent;
+}
+#upload-email-switch[aria-disabled="true"] { cursor: progress; }
+.mail-track {
+  display: inline-flex;
+  align-items: center;
+  width: 2.65rem;
+  height: 1.6rem;
+  padding: .13rem;
+  border: 1px solid #66736e;
+  border-radius: 2rem;
+  background: #66736e;
+}
+.mail-track::after {
+  content: "";
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 1px solid white;
+  border-radius: 50%;
+  background: white;
+}
+#upload-email-switch[aria-checked="true"] .mail-track { justify-content: flex-end; background: #24594f; border-color: #24594f; }
+@media (max-width: 27rem) {
+  .personal-setting { grid-template-columns: minmax(0, 1fr); }
+  .mail-actions { justify-self: start; }
+}
+@media (forced-colors: active) {
+  .mail-track { border-color: ButtonText; }
+  .mail-track::after { background: ButtonText; border-color: ButtonText; }
 }
 
-footer .brand-mark {
+/* Shared Admin footer: the desktop signature stays on a single ruled line.
+   On phones, keep two signatures on the same line; the service label belongs with the wordmark. */
+.admin-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: "brand credit services";
+  align-items: center;
+  gap: .4rem clamp(.85rem, 2.4vw, 2rem);
+  padding-block: clamp(.7rem, 1.7vw, 1.1rem);
+}
+.admin-footer .footer-identity { display: contents; }
+.admin-footer .footer-brand {
+  grid-area: brand;
+  justify-self: start;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: .75rem;
+  font-weight: 800;
+  letter-spacing: -.04em;
+  gap: .625rem;
+}
+.admin-footer .brand-mark {
+  display: grid;
+  place-items: center;
   width: 39px;
   height: 30px;
-  background: linear-gradient(135deg, rgb(24, 33, 43), rgb(47, 99, 190));
-  box-shadow: 0 7px 18px rgba(47, 99, 190, .2);
+  background: linear-gradient(135deg, #18212b, #2f63be);
+  box-shadow: 0 7px 18px #2f63be33;
   color: var(--paper);
   font-size: 11px;
   letter-spacing: .06em;
-  display: grid;
-  place-items: center;
 }
-
-.footer-credit {
+.admin-footer .footer-credit {
+  grid-area: credit;
+  justify-self: center;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: .38rem;
   white-space: nowrap;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
 }
-
-.footer-credit a {
-  display: inline-flex;
-  align-items: center;
-}
-
-.footer-credit img {
+.admin-footer .footer-credit img {
   display: block;
-  width: auto;
-  max-width: 135px;
-  height: 21px;
+  width: clamp(7.5rem, 12vw, 8.45rem);
+  height: auto;
 }
+.admin-footer .footer-services {
+  grid-area: services;
+  justify-self: end;
+  font-weight: 400;
+}
+@media (max-width: 40rem) {
+  .admin-footer {
+    --footer-mark: 1.875rem;
+    --footer-brand-gap: .45rem;
+    grid-template-columns: fit-content(54%) minmax(0, 1fr);
+    grid-template-areas: "identity credit";
+    column-gap: clamp(.5rem, 3vw, 1rem);
+    padding-block: .8rem max(.8rem, env(safe-area-inset-bottom));
+  }
+  /* Two equal rows put the word and service label on either side of the centerline.
+     The home link spans the lockup; the visible service label is real text, not duplicated. */
+  .admin-footer .footer-identity,
+  .admin-footer .footer-brand {
+    display: grid;
+    grid-template-columns: var(--footer-mark) minmax(0, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 0 var(--footer-brand-gap);
+    min-width: 0;
+  }
+  .admin-footer .footer-identity { grid-area: identity; justify-self: start; }
+  .admin-footer .footer-brand { grid-area: 1 / 1 / -1 / -1; justify-self: stretch; align-self: stretch; }
+  .admin-footer .brand-mark {
+    grid-area: 1 / 1 / -1 / 2;
+    align-self: center;
+    width: var(--footer-mark);
+    height: var(--footer-mark);
+    border-radius: .15rem;
+  }
+  .admin-footer .footer-word {
+    grid-area: 1 / 2;
+    align-self: end;
+    font-size: clamp(1.02rem, 4.6vw, 1.16rem);
+    line-height: 1.13;
+  }
+  .admin-footer .footer-services {
+    grid-area: 2 / 2;
+    align-self: start;
+    justify-self: start;
+    margin-top: .12rem;
+    font-size: .75rem;
+    line-height: 1.3;
+    pointer-events: none;
+  }
+  .admin-footer .footer-credit {
+    justify-self: end;
+    max-width: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: .12rem;
+    border-inline-start: 1px solid var(--line);
+    padding-inline-start: clamp(.55rem, 2.8vw, .9rem);
+  }
+  .admin-footer .footer-credit > span { font-size: .75rem; line-height: 1.3; font-weight: 500; }
+  .admin-footer .footer-credit img { width: clamp(8.25rem, 38vw, 9.6rem); max-width: 100%; }
+}
+
+/* Course shortcuts share the directory selection; publishing them is a separate form. */
+#course-form,.resource-panel form{border:0;border-radius:0;background:none;padding:0;display:grid;gap:.9rem}
+.resource-panel{min-width:0;border:1px solid var(--line);border-radius:.65rem;background:#f8faf7}
+.resource-panel>summary{justify-content:space-between;min-height:3.5rem;padding:.8rem 1rem}
+.resource-panel>summary strong,.resource-panel>summary small{display:block}
+.resource-panel>summary small,.resource-help{font-size:.85rem;color:var(--muted)}
+.resource-panel[open] .resource-caret{transform:rotate(180deg)}
+.resource-body{display:grid;gap:.75rem;padding:.9rem 1rem 1.1rem;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.resource-body p,.resource-body h3{margin:0}.resource-body h3{font:600 1.18rem/1.3 var(--serif)}
+.resource-list{list-style:none;padding:0;margin:0;display:grid;gap:.3rem}
+.resource-list button{width:100%;min-height:44px;display:flex;align-items:baseline;gap:.6rem;text-align:start;border:1px solid var(--line);border-radius:.4rem;background:#fff;color:var(--ink);padding:.5rem .65rem;font:inherit;overflow-wrap:anywhere}
+.resource-list button[aria-pressed=true]{border-color:#466b69;background:#e9f1ee}
+.resource-list .resource-index{flex:none;color:var(--muted);font:600 .74rem/1.5 ui-monospace,monospace}
+.resource-panel form{padding-block:1rem;border-block:1px solid var(--line)}
+.resource-panel .resource-check{display:flex;align-items:center;gap:.6rem;min-height:36px}.resource-check input{width:1.1rem;min-height:0;height:1.1rem;flex:none;margin:0}
+.resource-ops{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem .9rem}.resource-ops button,.resource-body>.secondary{min-height:44px;justify-self:start}
+.resource-ops #resource-remove{color:#773737}.resource-body .tool-status:empty{display:none}
+.resource-body .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* WebKit can count the native option text in page overflow even when the select itself fits. */
+#panel-courses label:has(>select){min-width:0;overflow:hidden;padding:2px}
+#panel-courses select{overflow:hidden;text-overflow:ellipsis}
+#panel-courses select:focus-visible{outline-offset:-3px}

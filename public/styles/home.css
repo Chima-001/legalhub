@@ -182,13 +182,21 @@ a {
 
 .home-footer {
     display: grid;
-    grid-template-columns: auto 1fr auto auto;
+    grid-template-columns: repeat(4, auto);
     gap: 22px;
     align-items: center;
     padding: 22px 8%;
     border-top: 1px solid var(--line);
     color: var(--muted);
     font-size: 10px;
+}
+
+@media (width > 850px) {
+    .home-footer {
+        /* The shell supplies the side gutters; share the rest among all four groups. */
+        justify-content: space-evenly;
+        padding-inline: 0;
+    }
 }
 
 .home-footer .footer-motto {

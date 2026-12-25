@@ -4,20 +4,40 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="robots" content="noindex,nofollow" />
-    <meta name="referrer" content="same-origin" />
-    <title>Admin workspace · LegalHub</title>
+    <meta name="referrer" content="no-referrer" />
+    <title>LegalHub</title>
+    <style>[hidden] { display: none !important; }</style>
+    <script>
+      // A pretty-URL host may keep a trailing slash. Resolve assets against the page, not a fake directory.
+      if (location.pathname.endsWith('/')) {
+        const base = document.createElement('base');
+        base.href = location.origin + location.pathname.replace(/\/+$/, '');
+        document.head.append(base);
+      }
+    </script>
     <link rel="icon" href="../assets/images/favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="../styles/admin-settings.css" />
+    <link data-view-css="../styles/admin-settings.css" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="../scripts/auth/supabase-client.js"></script>
-    <script src="../scripts/auth/auth-guard.js"></script>
-    <script type="module" src="../scripts/academic/admin-return.mjs"></script>
-    <script defer src="../scripts/academic/term.js"></script>
-    <script defer src="../scripts/academic/admin-access.js"></script>
-    <script defer src="../scripts/academic/curriculum-editor.js"></script>
-    <script defer src="../scripts/academic/admin-calendar.js"></script>
+    <script type="module">
+      import(new URL('../scripts/auth/private-page.mjs', document.baseURI).href)
+        .catch(() => location.replace(new URL('../index.html', document.baseURI).href));
+    </script>
+    <noscript><meta http-equiv="refresh" content="0;url=../index.html" /></noscript>
+    <script type="application/x-legalhub-view" data-module data-view-src="../scripts/academic/admin-return.mjs"></script>
+    <script type="application/x-legalhub-view" data-view-src="../scripts/flash-receipt.js"></script>
+    <script type="application/x-legalhub-view" data-view-src="../scripts/academic/term.js"></script>
+    <script type="application/x-legalhub-view" data-view-src="../scripts/academic/admin-access.js"></script>
+    <script type="application/x-legalhub-view" data-view-src="../scripts/academic/curriculum-editor.js"></script>
+    <script type="application/x-legalhub-view" data-module data-view-src="../scripts/academic/resource-editor.mjs"></script>
+    <script type="application/x-legalhub-view" data-module data-view-src="../scripts/academic/flash-editor.mjs"></script>
+    <script type="application/x-legalhub-view" data-view-src="../scripts/academic/upload-email.js"></script>
+    <script type="application/x-legalhub-view" data-view-src="../scripts/academic/admin-calendar.js"></script>
+    <link data-view-css="../styles/feedback.css" />
   </head>
-  <body style="visibility: hidden">
+  <body>
+    <p id="private-offline" hidden>You’re offline. Reconnect or <a href="../index.html">return to LegalHub</a>.</p>
+    <div id="private-view" hidden inert></div>
+    <template id="private-template">
     <header class="mast">
       <a class="brand" href="../index.html"
         ><span class="monogram" aria-hidden="true">LH</span>LegalHub</a
@@ -25,12 +45,33 @@
         title="There is no previous LegalHub page to return to.">← Back</a>
     </header>
     <main>
-      <div id="settings-gate" class="gate" role="status">Checking administrator access…</div>
+      <div id="settings-gate" class="gate" role="status">Opening LegalHub…</div>
       <button id="gate-retry" class="secondary" type="button" hidden>Try again</button>
       <div id="settings-workspace" hidden>
-        <p class="eyebrow">Administration <span>/</span> Settings</p>
+        <header class="workspace-topline">
+          <p class="eyebrow">Administration <span class="workspace-context"><b aria-hidden="true">/</b> Settings</span></p>
+          <a class="history-shortcut" href="admin-activity.html">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M3.5 10a8.5 8.5 0 1 1 .7 6.3M3 4.5v5.8h5.8M12 7.4v5l3.3 1.9" />
+            </svg>
+            <span>Activity history</span>
+          </a>
+        </header>
         <h1>Admin workspace</h1>
         <p class="intro">Manage the academic calendar, curricula and courses for LegalHub.</p>
+        <section id="my-upload-email" class="personal-setting" aria-labelledby="upload-email-label" hidden>
+          <p class="overline">My settings</p>
+          <h2 id="upload-email-label">Email me about new uploads</h2>
+          <div class="mail-actions">
+            <button type="button" id="upload-email-switch" role="switch" aria-checked="false"
+              aria-labelledby="upload-email-label" aria-describedby="upload-email-hint" hidden>
+              <span class="mail-track" aria-hidden="true"></span><span id="upload-email-state" aria-hidden="true"></span>
+            </button>
+            <button type="button" id="upload-email-reload" class="secondary" hidden>Reload setting</button>
+          </div>
+          <p id="upload-email-hint" class="tool-hint">Switch on to receive and off to stop receiving email notifications on new uploads. </p>
+          <p id="upload-email-status" class="tool-status" role="status"></p>
+        </section>
         <div class="console-tools">
           <details id="panel-term" class="tool-card" name="console-tool">
             <summary>
@@ -188,7 +229,7 @@
                 ></span
               ><span class="tool-chevron" aria-hidden="true"></span>
             </summary>
-            <form id="course-form" class="tool-body" novalidate>
+            <div class="tool-body">
               <fieldset id="course-scope">
                 <legend class="small-legend">Course directory</legend>
                 <label
@@ -212,10 +253,51 @@
                     </select></label
                   >
                 </div>
+                <label>Course<select id="course-pick" disabled></select></label>
               </fieldset>
+              <details id="resource-panel" class="resource-panel">
+                <summary><span><strong>Resources</strong><small>Shortcuts students see when they open this course</small></span><span class="resource-caret" aria-hidden="true">⌄</span></summary>
+                <div class="resource-body">
+                  <p id="resource-context">Choose an existing course above.</p>
+                  <fieldset id="resource-fields" disabled hidden>
+                    <legend class="sr-only">Manage shortcuts</legend>
+                    <p class="overline">Student display order</p>
+                    <ol id="resource-list" class="resource-list" aria-label="Shortcuts in display order"></ol>
+                    <p id="resource-empty" hidden>No shortcuts yet.</p>
+                    <button type="button" class="secondary" id="resource-new">+ Add a resource</button>
+                    <form id="resource-form" novalidate>
+                      <h3 id="resource-heading">New resource</h3>
+                      <label>Label<input id="resource-label" maxlength="80" placeholder="e.g. Past questions" autocomplete="off" /></label>
+                      <label>Destination<select id="resource-kind">
+                        <option value="library">This course’s Library</option>
+                        <option value="pdf">Approved PDF for this course</option>
+                        <option value="./method_ratio.html">Study page · Legal Method cases</option>
+                        <option value="./legal-method-past.html">Study page · Legal Method past questions</option>
+                        <option value="cbt">LegalHub CBT practice or course test</option>
+                        <option value="note">Text only · no link</option>
+                      </select></label>
+                      <label id="resource-pdf-field" hidden>Approved PDF<select id="resource-pdf"></select></label>
+                      <label id="resource-cbt-field" hidden>Existing LegalHub CBT link<input type="url" id="resource-cbt" autocomplete="off" spellcheck="false" placeholder="https://legalhub-law.web.app/" /></label>
+                      <p id="resource-help" class="resource-help"></p>
+                      <label>Display count <small>· optional, set manually</small><input type="text" id="resource-count" inputmode="numeric" pattern="[0-9]+" maxlength="6" placeholder="Leave blank for no count" /></label>
+                      <label class="resource-check"><input type="checkbox" id="resource-copy" /> Show a copy-link button</label>
+                      <button type="submit" class="primary-action" id="resource-save" disabled>Add resource</button>
+                    </form>
+                    <div class="resource-ops" id="resource-ops" hidden>
+                      <button type="button" class="secondary" id="resource-up">Move up</button>
+                      <button type="button" class="secondary" id="resource-down">Move down</button>
+                      <button type="button" class="secondary" id="resource-remove">Remove shortcut</button>
+                    </div>
+                    <p class="resource-help">Removing a shortcut never deletes its PDF, study page or test.</p>
+                  </fieldset>
+                  <p id="resource-status" class="tool-status" role="status" aria-live="polite"></p>
+                  <button type="button" class="secondary" id="resource-reload" hidden>Reload resources</button>
+                  <a id="resource-desk" class="secondary" target="_blank" rel="noopener noreferrer" hidden>Open this semester’s desk ↗</a>
+                </div>
+              </details>
+              <form id="course-form" novalidate>
               <fieldset id="course-fields" disabled>
                 <legend class="small-legend">Course details</legend>
-                <label>Course<select id="course-pick"></select></label>
                 <div class="fields">
                   <label>Action<select id="course-action"></select></label
                   ><label>Assign to curriculum<select id="course-curriculum"></select></label>
@@ -227,6 +309,9 @@
                     ><input id="course-code" maxlength="32" autocomplete="off"
                   /></label>
                 </div>
+                <label>Course units <small>· optional, positive whole numbers</small>
+                  <input id="course-units" type="text" pattern="[0-9]+" inputmode="numeric" placeholder="Units not set" />
+                </label>
                 <button type="button" class="secondary" id="course-create-curriculum" hidden>
                   Set up a curriculum first →
                 </button>
@@ -247,7 +332,19 @@
               </fieldset>
               <p id="course-status" class="tool-status" role="status"></p>
               <button type="button" id="course-reload" class="secondary">Reload list</button>
-            </form>
+              </form>
+            </div>
+          </details>
+          <details id="panel-flashcards" class="tool-card" name="console-tool" hidden>
+            <summary><span class="tool-no" aria-hidden="true">FC</span><span class="tool-copy"><strong>Flashcards</strong><span>Publish your finished study images to the right course desk.</span></span><span class="tool-chevron" aria-hidden="true"></span></summary>
+            <div class="tool-body"><fieldset id="flash-controls"><legend>Course deck</legend>
+              <div class="fields"><label>Level<select id="flash-level"><option>100L</option><option>200L</option><option>300L</option><option>400L</option><option>500L</option></select></label><label>Semester<select id="flash-term"><option value="first">First semester</option><option value="second">Second semester</option></select></label></div>
+              <label>Course<select id="flash-course"></select></label><fieldset id="flash-fields" disabled><legend>Card details</legend>
+              <label>Card<select id="flash-card"></select></label><label>Finished image<input id="flash-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+              <img id="flash-preview" alt="Compressed card preview" style="display:block;max-width:min(100%,20rem);max-height:14rem;object-fit:contain" hidden>
+              <button type="button" id="flash-save">Add card</button> <button type="button" class="secondary" id="flash-earlier">Move earlier</button> <button type="button" class="secondary" id="flash-later">Move later</button> <button type="button" class="secondary" id="flash-delete">Delete card</button>
+              </fieldset><button type="button" class="secondary" id="flash-reload">Reload decks</button> <button type="button" class="secondary" id="flash-cleanup">Retry image cleanup</button></fieldset>
+              <p class="tool-status" id="flash-status" role="status"></p><p>Students see the images under <b>Course flashcards</b>, above the course list. <a id="flash-desk" href="./semester.html">View this semester desk →</a></p></div>
           </details>
           <details id="panel-roles" class="tool-card" name="console-tool" hidden>
             <summary>
@@ -307,13 +404,18 @@
         <button id="tools-retry" class="secondary" type="button" hidden>Recheck admin tools</button>
       </div>
     </main>
-    <footer>
-      <a class="brand footer-brand" href="../index.html"><span class="brand-mark">LH</span><span>LegalHub</span></a>
-      <span class="footer-credit">Powered by 
-        <a href="https://clopertechnologies.me" target="_blank" rel="noopener noreferrer">
-          <img src="../assets/images/cloper-logo.svg" alt="Cloper Technologies" />
+    <footer class="admin-footer">
+      <div class="footer-identity">
+        <a class="brand footer-brand" href="../index.html" aria-label="LegalHub home">
+          <span class="brand-mark" aria-hidden="true">LH</span><span class="footer-word">LegalHub</span>
         </a>
-      </span> Academic services
+        <span class="footer-services">Academic services</span>
+      </div>
+      <a class="footer-credit" href="https://clopertechnologies.me" target="_blank" rel="noopener noreferrer" aria-label="Cloper Technologies">
+        <span>Powered by</span>
+        <img src="../assets/images/cloper-logo.svg" width="220" height="32" alt="Cloper Technologies" />
+      </a>
     </footer>
+    </template>
   </body>
 </html>

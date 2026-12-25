@@ -109,8 +109,9 @@ body.lh-auth-page {
 }
 .lh-auth-panel #submit-btn:disabled { cursor: wait; opacity: .68; }
 .lh-auth-panel #reg-hint { margin: .4rem 0 0; font-size: .78rem; line-height: 1.5; }
-.lh-auth-panel #error-msg, .lh-auth-panel #invalid-link { color: #ffb4ad !important; }
-.lh-auth-panel #success-msg { color: #91dfb9 !important; }
+.lh-auth-panel #error-msg { color:var(--lh-error,#f2a5af) !important; }
+.lh-auth-panel #invalid-link { color:var(--lh-warning,#e9c478) !important; }
+.lh-auth-panel #success-msg { color: var(--lh-success,#86d6b2) !important; }
 .lh-auth-panel #verifying, .lh-auth-panel #invalid-link { text-align: start; padding-block: .65rem; }
 .lh-auth-panel #error-msg, .lh-auth-panel #success-msg { line-height: 1.5; font-size: .87rem; }
 .lh-auth-panel form + p, .lh-auth-panel #status-text + p {

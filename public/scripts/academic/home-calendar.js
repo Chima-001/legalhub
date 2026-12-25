@@ -19,24 +19,31 @@
       hint.textContent = 'Choose a semester for any level.';
     }
   }
-  function empty(message) {
+  function empty(message,tone) {
     deskTerm(null);
     $('term-label').textContent = 'Academic calendar';
     $('term-session').textContent = '';
-    $('term-countdown').textContent = message;
+    $('term-countdown').textContent = message;globalThis.LHTone?.($('term-countdown'),tone);
     $('term-percent').textContent = '';
     meter.hidden = true;
     meter.removeAttribute('aria-valuenow');
     $('term-fill').style.width = '0%';
   }
   async function refresh() {
-    if (busy || document.hidden) return;
+    const off=window.LHSession?.offlinePage();
+    if (busy || document.hidden || (!off && typeof navigator !== 'undefined' && navigator.onLine === false)) return;
     const current = epoch;
     busy = true;
     try {
-      const { data, error } = await supabaseClient.rpc('get_academic_calendar');
+      const shelf = window.LHReading, start = shelf?.ticket();
+      let data,error;
+      if(off){const old=(await window.LHShelf.list(window.LHShelf.fence())).find(x=>x.key==='calendar');if(!old){empty('Open Home online once to save the calendar.','warning');return;}
+        const t=old.term, today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+        data={can_manage:false,today,term:t?{session_year:t.year,semester:t.semester,semester_start:t.start,exam_start:t.exams,exam_end:t.end,revision:1}:null};
+      }else ({data,error}=await supabaseClient.rpc('get_academic_calendar'));
       if (current !== epoch) return;
       if (error || !window.LegalHubTerm.validCalendar(data)) throw Error('unavailable');
+      if(shelf) void import('../../pwa/reading-data.mjs').then(m=>shelf.save(start,'calendar',m.calendar(data.term))).catch(()=>{});
       link.hidden = data.can_manage !== true;
       if (!data.term) {
         empty('Semester dates have not been published yet.');
@@ -55,14 +62,15 @@
     } catch {
       if (current === epoch) {
         link.hidden = true;
-        empty('Calendar temporarily unavailable.');
+        empty('Calendar temporarily unavailable.','error');
       }
     } finally {
       if (current === epoch) busy = false;
     }
   }
+  if(window.LHSession?.offlinePage()){void refresh();return;}
   if (typeof supabaseClient === 'undefined' || !supabaseClient) {
-    empty('Calendar temporarily unavailable.');
+    empty('Calendar temporarily unavailable.','error');
     return;
   }
   supabaseClient.auth.onAuthStateChange((event) => {
@@ -73,7 +81,13 @@
     empty('Loading the academic calendar…');
     if (event === 'SIGNED_IN') setTimeout(refresh, 0);
   });
+  function concealLink() { ++epoch; busy = false; link.hidden = true; }
+  window.addEventListener('pagehide', concealLink);
+  window.addEventListener('offline', concealLink);
+  window.addEventListener('online', refresh);
+  window.addEventListener('focus', refresh);
   document.addEventListener('visibilitychange', () => {
+    concealLink();
     if (!document.hidden) void refresh();
   });
   window.addEventListener('pageshow', (e) => {

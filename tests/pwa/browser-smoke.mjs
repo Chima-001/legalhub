@@ -14,6 +14,14 @@ if (!process.env.LEGALHUB_TEST_CHROME)
   throw Error('Set LEGALHUB_TEST_CHROME to a local Chrome/Chromium executable, not a website.');
 const pub = fileURLToPath(new URL('../../public/', import.meta.url)),
   actual = new Set([
+    'pwa/reader.css',
+    'styles/feedback.css',
+    'styles/flashcards.css',
+    'pwa/shelf.js',
+    'pwa/reader-actions.mjs',
+    'pwa/reading-data.mjs',
+    'scripts/academic/flash-deck.mjs',
+    'scripts/academic/desk-recents.mjs',
     'sw.js',
     'index.html',
     'study/index.html',
@@ -180,7 +188,9 @@ try {
     const list = await assets(p);
     assert(list.names.includes('other-application-fixture'));
     assert.equal(list.mine.length, 1);
-    assert.equal(list.keys.length, 6);
+    assert.equal(list.keys.length, 64);
+    assert(list.keys.some(k => k.endsWith('/scripts/auth/device-storage.js')));
+    assert(!list.keys.some(k => /\/(law\.png|Statue of lady justice holding)/i.test(decodeURI(k))));
     assert(!list.names.some((k) => k.endsWith('retired')));
     await p.evaluate(async (base) => {
       for (const route of [
@@ -200,8 +210,8 @@ try {
     const other = await c.newPage();
     other.setDefaultTimeout(8000);
     const home = await other.goto(manifest.start);
-    assert.equal(home.status(), 503);
-    await other.getByRole('link', { name: 'Open public study guides' }).click();
+    assert.equal(home.status(), 200);
+    await other.getByRole('link', { name: /Open public study guides/ }).click();
     await other.getByText('Offline · public guides ready', { exact: true }).waitFor();
     await other.locator('#problem summary').click();
     await other.getByText('No. Dispatch alone', { exact: false }).waitFor();
@@ -245,7 +255,7 @@ try {
     denyHome = false;
     assert.equal(writes, 0);
     console.log(
-      `PASS ${mount} (${width}px): real Home → Study, manifest, only six public cache entries, offline relaunch and drills, no stored private reads or queued writes; real online denial stays a denial.`,
+      `PASS ${mount} (${width}px): real Home → Study, manifest, only packaged public shell assets, offline relaunch and drills, no stored private reads or queued writes; real online denial stays a denial.`,
     );
     if (mount === '/public/') {
       upgrade = true;
@@ -253,19 +263,15 @@ try {
         const reg = await navigator.serviceWorker.ready;
         await reg.update();
       });
-      await p.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting);
+      const until=async fn=>{const end=Date.now()+15000;while(Date.now()<end){if(await fn())return;await new Promise(ok=>setTimeout(ok,80));}throw Error('Worker did not finish the expected update.');};
+      await until(()=>p.evaluate(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting));
       assert.match(await p.locator('h1').innerText(), /The study/);
       await p.goto('about:blank');
       await other.goto('about:blank');
       const next = await c.newPage();
-      await next.goto(url + 'study/');
-      await next.waitForFunction(async () => {
-        const reg = await navigator.serviceWorker.getRegistration();
-        return (
-          reg?.active && !reg.waiting && (await caches.keys()).some((n) => n.endsWith('01122334455667788990'))
-        );
-      });
-      await next.reload();
+      await next.goto(origin+'/seed-fixture'); // same origin, outside /public/: no old document keeps the waiting worker alive.
+      await until(()=>next.evaluate(async scope=>{const r=await navigator.serviceWorker.getRegistration(scope);if(!r?.active || r.active.state!=='activated' || r.waiting)return false;const c=new MessageChannel();return new Promise(ok=>{const timer=setTimeout(()=>ok(false),1200);c.port1.onmessage=e=>{clearTimeout(timer);c.port1.close();ok(e.data.revision==='01122334455667788990');};r.active.postMessage({type:'LH_STUDY_STATUS'},[c.port2]);});},url));
+      await next.goto(url+'study/');
       await next.getByText('Public guides ready on this device', { exact: true }).waitFor();
       assert.match(await next.locator('h1').innerText(), /updated study/);
       const updated = await assets(next);

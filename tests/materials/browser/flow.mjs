@@ -5,7 +5,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { samplePDF } from '../../reading/sample-pdf.mjs';
 import { alertFixture, uid } from '../alert-fixture.mjs';
+import { checkApprovedEdits } from './approved-edit.mjs';
+import { panelReceipts } from './receipt-panels.mjs';
+import { checkCaseControls } from './case-visibility.mjs';
 const lab = ['--practice', '--practice-smoke'].includes(process.argv[2]),
   headed = process.argv[2] === '--practice';
 const exe =
@@ -42,6 +46,7 @@ const files = new Map(),
   inserted = [],
   errors = [],
   foreign = [];
+let approvedWrites = 0, signerCalls = 0;
 let failCleanup = false,
   serial = Promise.resolve();
 function isolated(fn) {
@@ -75,6 +80,7 @@ async function call(who, op, p) {
       };
       return dbCall(p.name, keys[p.name], p.args || {});
     }
+    if (p.name === 'lh_admin_capabilities') return dbCall(p.name, [], {});
     if (p.name === 'get_effective_level') return { data: '100L' };
     if (p.name !== 'lh_course_list') throw Error('Unknown web RPC');
     return dbCall(p.name, ops[p.name], p.args);
@@ -107,20 +113,28 @@ async function call(who, op, p) {
     const where = entries
       .map(([k, v]) => {
         assert(cols.includes(k));
+        if(k==='id' && Array.isArray(v) && op==='read')return 'id=ANY('+param(v)+'::uuid[])';
         return k + ' IS NOT DISTINCT FROM ' + param(v);
       })
       .join(' AND ');
     let sql = 'SELECT * FROM public.materials WHERE ' + where + ' ORDER BY uploaded_at,id';
     if (op === 'update') {
       assert(p.single);
-      assert('id' in p.filters && p.filters.status === 'pending');
+      assert('id' in p.filters && ['pending','approved'].includes(p.filters.status));
+      const approved = p.filters.status === 'approved';
+      if (approved) {
+        assert.deepEqual(Object.keys(p.filters).sort(), [...cols].sort());
+        assert.deepEqual(p.columns.split(',').sort(), [...cols].sort());
+        assert(Object.keys(p.values).every(k=>['material_name','course','level','semester'].includes(k)));
+        approvedWrites++;
+      }
       const set = Object.entries(p.values)
         .map(([k, v]) => {
           assert(['status', 'course', 'material_name', 'level', 'semester'].includes(k));
           return k + '=' + param(v);
         })
         .join(',');
-      sql = 'UPDATE public.materials SET ' + set + ' WHERE ' + where + ' RETURNING id';
+      sql = 'UPDATE public.materials SET ' + set + ' WHERE ' + where + ' RETURNING ' + (approved ? cols.join(',') : 'id');
     }
     if (p.limit) {
       assert.equal(p.limit, 2);
@@ -155,6 +169,7 @@ async function call(who, op, p) {
     return { data: null, error: null, status: 201 };
   }
   if (op !== 'r2') throw Error('Unknown fixture operation');
+  ++signerCalls;
   if (p.action === 'upload') {
     const index = issued.length,
       key = `materials/${actor}/${index}_scan.pdf`;
@@ -188,8 +203,9 @@ async function visit(who, mount, width) {
   await ctx.exposeBinding('localOnly', (_, op, p) => isolated(() => call(who, op, p)));
   await ctx.addInitScript(
     ({ id, lab, role }) => {
-      const user = { id },
+      const user = { id, email_confirmed_at: '2026-01-01T00:00:00Z' },
         session = { user };
+      if (location.origin === 'https://fixture.invalid') localStorage.setItem('legalhub_login_time', String(Date.now()));
       window.localUI = {};
       if (lab)
         document.addEventListener('DOMContentLoaded', () => {
@@ -217,6 +233,7 @@ async function visit(who, mount, width) {
                 el.disabled = true;
         });
       Object.defineProperty(navigator, 'share', {
+        configurable: true,
         value: (x) => {
           localUI.shared = x;
           return Promise.resolve();
@@ -248,17 +265,18 @@ async function visit(who, mount, width) {
         },
         from(table) {
           const filters = {};
-          let values = null;
+          let values = null, columns;
           const exec = (single = false, limit = null) =>
-            window.localOnly(values ? 'update' : 'read', { table, filters, values, single, limit });
+            window.localOnly(values ? 'update' : 'read', { table, filters, values, single, limit, columns });
           return {
-            select() {
-              return this;
+            select(list) {
+              columns = list; return this;
             },
             update(v) {
               values = v;
               return this;
             },
+            in(k,v){filters[k]=v;return this;},
             eq(k, v) {
               filters[k] = v;
               return this;
@@ -296,7 +314,7 @@ async function visit(who, mount, width) {
       return route.abort();
     }
     if (u.origin === base && u.pathname.startsWith('/fixture-get/'))
-      return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4 synthetic' });
+      return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4 synthetic\n%%EOF' });
     if (u.hostname === 'cdnjs.cloudflare.com' && u.pathname.endsWith('/pdf.min.js'))
       return js(
         'window.pdfjsLib={GlobalWorkerOptions:{},getDocument:()=>({promise:Promise.reject(Error("stub cover"))})};',
@@ -309,6 +327,7 @@ async function visit(who, mount, width) {
       return route.abort();
     }
     const rel = u.pathname.slice(mount.length);
+    if (rel==='styles/feedback.css') return route.fulfill({contentType:'text/css',body:fs.readFileSync(path.join(P,rel),'utf8')});
     if (rel.startsWith('styles/'))
       return route.fulfill({
         contentType: 'text/css',
@@ -338,6 +357,7 @@ async function visit(who, mount, width) {
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errors.push(e.message));
   p.setDefaultTimeout(7500);
+  if (!lab) await p.clock.install();
   return { p, go: (rel) => p.goto(base + mount + rel) };
 }
 const state = (id) =>
@@ -435,7 +455,8 @@ async function automatedFlow() {
     a = admin.p;
   await student.go('pages/materials.html');
   assert(await s.locator('#admin-panel').isHidden());
-  const titles = ['Constitutional Law Notes', 'Withdrawn draft'];
+  const pdfBytes = samplePDF(),
+    titles = ['Constitutional Law Notes', 'Withdrawn draft'];
   for (const title of titles) {
     await s.fill('#material-name-input', title);
     await s.selectOption('#level-input', '100L');
@@ -445,12 +466,21 @@ async function automatedFlow() {
     await s.setInputFiles('#file-input', {
       name: 'scanner.pdf',
       mimeType: 'application/pdf',
-      buffer: Buffer.from('%PDF-1.4 synthetic'),
+      buffer: pdfBytes,
     });
     await s.click('#submit-upload-btn');
     await s.getByText(title + ' uploaded! Waiting for admin approval.', { exact: true }).waitFor();
   }
   assert.equal(inserted.length, 2);
+  assert.equal(issued.length, 2);
+  assert.equal(new Set(issued).size, 2);
+  for (const key of issued) {
+    assert.match(key, /^materials\//);
+    assert.deepEqual(files.get(key), pdfBytes);
+  }
+  console.log(
+    `PASS both Materials uploads preserved all ${pdfBytes.length} PDF bytes exactly on the simulated storage PUT.`,
+  );
   const [first, second] = inserted;
   let sent = 0;
   for (const id of inserted) {
@@ -498,6 +528,22 @@ async function automatedFlow() {
     .waitFor();
   assert.equal((await state(first)).material_name, 'Changed elsewhere');
   await a.reload();
+  await row(first).getByRole('button', { name: 'Approve', exact: true }).click();
+  await dlg.waitFor();
+  await isolated(async () => {
+    await as(0);
+    await query('UPDATE public.users SET is_admin=false WHERE id=$1', [uid(2)]);
+  });
+  await finish();
+  await a.locator('#admin-panel').waitFor({ state:'hidden' });
+  assert.equal(await a.locator('[data-admin-material]').count(),0);
+  assert(await a.locator('#admin-badge').isHidden());
+  assert.equal((await state(first)).status, 'pending');
+  await isolated(async () => {
+    await as(0);
+    await query('UPDATE public.users SET is_admin=true WHERE id=$1', [uid(2)]);
+  });
+  await a.reload();
   const revised = 'Court Practice <Notes> & Evidence';
   await edit(revised);
   await dlg.getByText(/Save as/).waitFor();
@@ -509,27 +555,18 @@ async function automatedFlow() {
   console.log(
     'PASS edit dialog shows old item and proposed fields; No does nothing; stale write refused; exact current edit changes only the selected row.',
   );
-  await row(first).getByRole('button', { name: 'Approve', exact: true }).click();
-  await dlg.waitFor();
-  await isolated(async () => {
-    await as(0);
-    await query('UPDATE public.users SET is_admin=false WHERE id=$1', [uid(2)]);
-  });
-  await finish();
-  await row(first)
-    .getByText(/Current administrator access/)
-    .waitFor();
-  assert.equal((await state(first)).status, 'pending');
-  await isolated(async () => {
-    await as(0);
-    await query('UPDATE public.users SET is_admin=true WHERE id=$1', [uid(2)]);
-  });
-  await a.reload();
+  const result = a.locator('#lh-moderation-result');
+  assert.equal(await result.evaluate(n => n.nextElementSibling?.id), 'pending-list');
+  await a.clock.fastForward(4500);
   await row(first).getByRole('button', { name: 'Approve', exact: true }).click();
   await finish();
   await row(first).waitFor({ state: 'detached' });
   assert.equal((await state(first)).status, 'approved');
   assert.equal(await a.locator('#lh-moderation-result').innerText(), 'Approved: ' + revised + '.');
+  await a.clock.fastForward(3000); // The previous edit's deadline must not clear the approval.
+  assert.equal(await result.innerText(), 'Approved: ' + revised + '.');
+  await a.clock.fastForward(4000);
+  assert.equal(await result.textContent(), '', 'approval receipt should expire');
   assert(files.has(issued[0]));
   console.log(
     'PASS revoked admin cannot approve an open review; current admin can approve it without deleting its PDF or sending another notification.',
@@ -546,16 +583,22 @@ async function automatedFlow() {
   await row(second)
     .getByText(/Removal was not confirmed/)
     .waitFor();
+  await a.clock.fastForward(14000);
+  assert(await row(second).getByText(/Removal was not confirmed/).isVisible());
   assert.equal((await state(second)).status, 'pending');
   assert(files.has(issued[1]));
   await a.reload();
   await row(second).getByRole('button', { name: 'Reject', exact: true }).click();
   await finish();
   await row(second).waitFor({ state: 'detached' });
+  assert.equal(await result.innerText(), 'Rejected and removed: ' + titles[1] + '.');
+  await a.clock.fastForward(7000);
+  assert.equal(await result.textContent(), '');
+  assert(await a.getByText('No materials to review.', { exact: true }).isVisible());
   assert.equal(await state(second), null);
   assert(!files.has(issued[1]));
   console.log(
-    'PASS rejected pending item via existing ID/key action; No/Escape and a refused removal are not success. No automatic retry.',
+    'PASS rapid moderation receipts survive redraw and get seven seconds each; rejected pending item via existing ID/key action; No/Escape and a refused removal are not success. No automatic retry.',
   );
   await isolated(async () => {
     await as(0);
@@ -565,12 +608,37 @@ async function automatedFlow() {
   await student.go('pages/pdf.html?level=all&material=' + first);
   await s.locator('.book-card').first().waitFor();
   assert.equal(await s.locator('[data-book-action=delete]').count(), 0);
+  const share = s.getByRole('button', { name: 'Share material' }), copy = s.locator('#share-status');
+  await s.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async url => {
+      if (localUI.denyCopy) throw Error('Denied');
+      localUI.copied = url;
+    } } });
+  });
+  await share.click();
+  assert.equal(new URL(await s.evaluate(() => localUI.copied)).searchParams.get('material'), first);
+  assert.equal(await copy.innerText(), 'Material link copied to your clipboard.');
+  assert.equal(await s.evaluate(() => localUI.alert), undefined, 'no blocking success alert');
+  await s.clock.fastForward(7000);
+  assert.equal(await copy.textContent(), '');
+  await s.evaluate(() => { localUI.denyCopy = true; });
+  await share.click();
+  assert.match(await copy.innerText(),/Could not share/);assert.equal(await copy.locator('[data-lh-tone=error]').count(),1);assert.equal(await s.evaluate(()=>localUI.alert), undefined);await s.clock.fastForward(7000);assert.equal(await copy.textContent(),'');
+  await s.evaluate(() => {
+    delete localUI.alert;
+    Object.defineProperty(navigator, 'share', { value: async () => { throw new DOMException('Cancelled', 'AbortError'); } });
+  });
+  await share.click();
+  assert.equal(await s.evaluate(() => localUI.alert), undefined);
+  assert.equal(await copy.textContent(), '');
   await admin.go('pages/pdf.html?level=all&material=' + first);
   const book = a.locator('.book-card');
   await book.getByText(revised, { exact: true }).waitFor();
   assert.equal(await book.locator('.book-title *').count(), 0);
   await book.locator('[data-book-action=read]').click();
-  assert.equal(await a.evaluate(() => localUI.opened), base + '/fixture-get/' + first);
+  await a.getByRole('button',{name:'Close PDF'}).click();
+  assert.match(await a.locator('#offline-status').innerText(),/Opened online/);
   await book.getByRole('button', { name: 'Share material' }).click();
   assert.equal(new URL(await a.evaluate(() => localUI.shared.url)).searchParams.get('material'), first);
   const del = async () => {
@@ -579,6 +647,13 @@ async function automatedFlow() {
     await menu.click();
     await dlg.waitFor();
   };
+  await del();
+  const setRole = on => isolated(async () => {await as(0);await query('UPDATE public.users SET is_admin=$1 WHERE id=$2',[on,uid(2)]);});
+  await setRole(false);await a.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await dlg.waitFor({state:'hidden'});
+  assert.equal(await book.locator('[data-book-action=menu],[data-book-action=delete]').count(),0);
+  assert(await book.getByRole('button',{name:'Share material'}).isVisible());assert(await state(first));
+  await setRole(true);await a.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await del();
   assert.equal(await dlg.locator('input').count(), 0);
   await cancel.click();
@@ -590,6 +665,9 @@ async function automatedFlow() {
     await a.locator('#lh-moderation-result').innerText(),
     'Removed from the Library: ' + revised + '.',
   );
+  assert.equal(await result.evaluate(n => n.nextElementSibling?.id), 'bookGrid');
+  await a.clock.fastForward(7000);
+  assert.equal(await result.textContent(), '');
   assert.equal(await state(first), null);
   assert(!files.has(issued[0]));
   assert.equal((await state(uid(108))).material_name, revised);
@@ -598,10 +676,13 @@ async function automatedFlow() {
     await as(0);
     assert.equal(await scalar('select count(*)::int from lh_mail_transport.fake_requests'), 2);
   });
+  await checkApprovedEdits({admin,student,fixture:f,isolated,files,requestCounts:()=>({approvedWrites,signerCalls})});
+  await checkCaseControls({browser,uid,role:who=>isolated(async()=>{await as(who);return await scalar('SELECT public.lh_admin_capabilities()');})});
+  await panelReceipts(admin);
   assert.deepEqual(errors, []);
   assert.deepEqual(foreign, []);
   console.log(
-    'PASS approved Library read/share and Yes/No deletion by id with a same-title neighbour; no extra mail, unexpected requests or page errors.',
+    'PASS native Share, cancelled Share and clipboard success/failure; timed Library receipt and Yes/No deletion by id with a same-title neighbour; no extra mail, unexpected requests or page errors.',
   );
 }
 try {

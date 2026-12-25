@@ -7,7 +7,7 @@
   page.pathname = page.pathname.replace(/\/+$/, ''); // Also handle an extensionless account route.
   const root = new URL('../', page);
   const home = new URL('index.html', root).pathname;
-  const accountPage = /\/(?:login|signup|confirmed|forgot-password|update-password)(?:\.html)?\/?$/i;
+  const accountPage = /\/(?:login|signup|confirmed|forgot-password|update-password|admin-settings|admin-activity)(?:\.html)?\/?$/i;
   const callbackKeys = ['access_token', 'refresh_token', 'provider_token', 'provider_refresh_token',
     'token', 'token_hash', 'code', 'error', 'error_code', 'error_description'];
 

@@ -7,9 +7,9 @@
   <meta property="og:title" content="LegalHub Course Library" />
   <meta property="og:description"
     content="A law student's platform for course materials, case researches, and lots more." />
-  <meta property="og:image" content="https://your-live-domain.com/social-preview.png" />
+  <meta property="og:image" content="https://legalhub-io.netlify.app/assets/images/social-preview.png" />
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://your-live-domain.com/" />
+  <meta property="og:url" content="https://legalhub-io.netlify.app/pages/pdf.html" />
   <title>LegalHub Course Library</title>
   <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg" />
   <link rel="stylesheet" href="../styles/output.css">
@@ -22,9 +22,14 @@
       visibility: hidden;
     }
   </style>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../scripts/auth/session-policy.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../pwa/shelf.js"></script>
   <script src="../scripts/auth/supabase-client.js"></script>
   <script src="../scripts/auth/auth-guard.js"></script>
+    <script src="../scripts/auth/role-view.js"></script>
+  <link rel="stylesheet" href="../pwa/reader.css">
+  <link rel="stylesheet" href="../styles/feedback.css">
 </head>
 
 <body>
@@ -94,6 +99,9 @@
   </div>
 
   <!-- ─── BOOK GRID ────────────────────────────────────────────────── -->
+  <p class="library-read-status" id="offline-status" role="status" aria-live="polite"></p>
+  <div id="share-status" role="status" aria-atomic="true"></div>
+  <p id="lh-library-action-error" role="status" aria-live="polite"></p>
   <main class="book-grid" id="bookGrid"></main>
 
   <!-- ─── FOOTER ───────────────────────────────────────────────────── -->
@@ -102,7 +110,7 @@
       <span>&copy; <span id="footer-year"></span> LegalHub — Victorious Tech Institute</span>
       <span class="flex items-center gap-1.5">
         Powered by &nbsp;<a href="https://clopertechnologies.me" target="_blank" rel="noopener noreferrer"
-          class="inline-flex"><img src="../assets/images/cloper-logo.svg" alt="Cloper Technologies" class="h-5" />
+          class="inline-flex"><img src="../assets/images/cloper-logo.svg" width="165" height="24" style="max-height: 24px;" alt="Cloper Technologies" />
         </a>
       </span>
     </footer>
@@ -129,6 +137,7 @@
     </div>
   </div>
 
+  <script src="../scripts/flash-receipt.js"></script>
   <script src="../scripts/pdfs.js"></script>
 </body>
 

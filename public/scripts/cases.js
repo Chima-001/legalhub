@@ -38,6 +38,7 @@ async function resetAdminPasswordToDefault() {
 let allCases = [];
 let unsubscribeCases = null;
 let isAdminLoggedIn = false;
+document.addEventListener('lh:directors-closed', () => { isAdminLoggedIn = false; });
 let dataLoaded = false;
 
 // User saved dashboard (localStorage)
@@ -77,7 +78,7 @@ function updateDashboardUI() {
 }
 
 function addToDashboard(caseId) {
-    if (userSaved.includes(caseId)) { showToast('Already in your dashboard', true); return false; }
+    if (userSaved.includes(caseId)) { showToast('Already in your dashboard', 'warning'); return false; }
     userSaved.push(caseId);
     saveUserDashboard();
     showToast('✅ Saved to My Dashboard');
@@ -97,12 +98,8 @@ function escapeHtml(str) {
 }
 
 function showToast(msg, isError = false) {
-    const toast = document.createElement('div');
-    toast.className =
-        `fixed bottom-6 right-6 bg-slate-800 text-white px-5 py-3 rounded-full z-50 shadow-lg text-sm ${isError ? 'bg-rose-700' : 'bg-slate-800'}`;
-    toast.innerHTML = `<i class="fas ${isError ? 'fa-exclamation-circle' : 'fa-check-circle'} mr-2"></i>${msg}`;
-    document.body.appendChild(toast);
-    setTimeout(() => toast.remove(), 5000);
+    const toast = document.createElement('div');toast.className='lh-case-toast fixed bottom-6 right-6 px-5 py-3 rounded-full z-50 shadow-lg text-sm';
+    toast.setAttribute('role','status');toast.dataset.lhTone = isError==='warning'?'warning':isError?'error':'success';toast.textContent=msg;document.body.appendChild(toast);setTimeout(()=>toast.remove(),5000);
 }
 
 function renderPublicCases(searchTerm = "") {
@@ -271,8 +268,11 @@ const cancelAdd = document.getElementById('cancelAdminAddForm');
 const submitNewCase = document.getElementById('submitAdminNewCase');
 
 async function handleAdminLogin() {
+    const grant = window.LHCaseGrant?.();
+    if (!grant) return;
     const pwd = adminPasswordInput.value;
     const res = await verifyAdminPassword(pwd);
+    if (grant !== window.LHCaseGrant()) return;
     if (res.success) {
         adminLoginDiv.classList.add('hidden');
         adminDashboardDiv.classList.remove('hidden');
@@ -294,13 +294,13 @@ changeAdminPassBtn.addEventListener('click', async () => {
     const newP = document.getElementById('newAdminPass').value;
     const conf = document.getElementById('confirmAdminPass').value;
     if (newP !== conf) {
-        adminPassMsg.innerHTML = '<span class="text-red-600">New password mismatch</span>';
+        adminPassMsg.textContent = 'New password mismatch';globalThis.LHTone?.(adminPassMsg,'warning');
         return;
     }
     const res = await updateAdminPassword(old, newP);
-    adminPassMsg.innerHTML =
-        `<span class="${res.success ? 'text-green-600' : 'text-red-600'}">${res.message}</span>`;
+    adminPassMsg.textContent=res.message;if(!res.success)globalThis.LHTone?.(adminPassMsg,'error');
     if (res.success) {
+        globalThis.LHExpireReceipt?.(adminPassMsg);
         document.getElementById('oldAdminPass').value = '';
         document.getElementById('newAdminPass').value = '';
         document.getElementById('confirmAdminPass').value = '';
@@ -314,7 +314,7 @@ submitNewCase.addEventListener('click', async () => {
     const issues = document.getElementById('adminIssues').value.trim();
     const facts = document.getElementById('adminFacts').value.trim();
     const ratio = document.getElementById('adminRatio').value.trim();
-    if (!name || !court || !issues || !facts || !ratio) return alert("Required fields missing");
+    if (!name || !court || !issues || !facts || !ratio) return showToast('Required fields missing', 'warning');
     const newCase = {
         name,
         areaOfLaw: document.getElementById('adminAreaOfLaw').value,

@@ -25,7 +25,7 @@
     workspace.hidden = true;
     window.LHWorkspace?.session(null);
     gate.hidden = false;
-    gate.textContent = message;
+    gate.textContent = message;if(retry)globalThis.LHTone?.(gate,'error');
     $('gate-retry').hidden = !retry;
   }
   function draft() {
@@ -55,6 +55,7 @@
       (same
         ? 'These dates already match the published calendar.'
         : `Common room preview: ${v?.message || '—'}.`);
+    if(issue && names.every(id=>$(id).value.trim()))globalThis.LHTone?.($('cal-preview'),'warning');
     $('cal-confirm').disabled = locked || !!issue || !!same;
     $('cal-save').disabled = $('cal-confirm').disabled || $('cal-confirm').value !== T.phrase(t, revision());
     $('cal-save').textContent = published ? 'Update calendar' : 'Publish calendar';
@@ -83,29 +84,35 @@
     workspace.hidden = false;
     window.LHWorkspace?.session(owner);
   }
-  async function load(message = '') {
-    close('Checking administrator access…');
+  async function load(receipt = '') {
+    close('Opening LegalHub…');
     const ticket = epoch;
     try {
       const identity = await supabaseClient.auth.getUser();
       if (epoch !== ticket) return;
       const id = identity.data?.user?.id;
       if (identity.error || !id) {
-        close('Sign in to continue.');
+        close('');
+        window.LHPrivateHome?.();
         return;
       }
       const { data, error } = await supabaseClient.rpc('get_academic_calendar');
       if (epoch !== ticket) return;
       if (error || !T.validCalendar(data)) throw Error();
       if (data.can_manage !== true) {
-        close('This page is available only to LegalHub administrators.');
+        close('');
+        window.LHPrivateHome?.();
         return;
       }
       owner = id;
       today = data.today;
       render(data.term || null);
-      $('cal-status').textContent = message;
-      if (message) $('panel-term').open = true;
+      const status = $('cal-status');
+      status.textContent = receipt;
+      if (receipt) {
+        $('panel-term').open = true;
+        globalThis.LHExpireReceipt?.(status);
+      }
     } catch {
       if (epoch === ticket) close('Could not verify settings access or load the calendar.', true);
     }
@@ -149,12 +156,13 @@
       });
       if (epoch !== ticket) return;
       if (result.error?.code === '42501') {
-        close('Administrator access is no longer available.');
+        close('');
+        window.LHPrivateHome?.();
         return;
       }
       if (result.error?.code === '40001') {
         $('cal-status').textContent =
-          'Another administrator changed the calendar. Reload and review the latest dates.';
+          'Another administrator changed the calendar. Reload and review the latest dates.';globalThis.LHTone?.($('cal-status'),'warning');
       } else if (result.error || result.data !== rev + 1) {
         throw Error();
       } else {
@@ -163,7 +171,7 @@
       }
     } catch {
       if (epoch !== ticket) return;
-      $('cal-status').textContent = 'Save not confirmed. Reload the published calendar before trying again.';
+      $('cal-status').textContent = 'Save not confirmed. Reload the published calendar before trying again.';globalThis.LHTone?.($('cal-status'),'error');
     }
     if (epoch === ticket) {
       $('cal-confirm').value = '';
@@ -177,7 +185,7 @@
   supabaseClient.auth.onAuthStateChange((event, s) => {
     if (event === 'SIGNED_OUT') close('Your session ended.');
     if (event === 'SIGNED_IN' && (!owner || s?.user?.id !== owner)) {
-      close('Checking administrator access…');
+      close('Opening LegalHub…');
       setTimeout(() => void load(), 0);
     }
   });
@@ -191,14 +199,15 @@
       if (epoch !== ticket || locked) return;
       if (error || !T.validCalendar(data)) throw Error();
       if (data.can_manage !== true) {
-        close('Administrator access is no longer available.');
+        close('');
+        window.LHPrivateHome?.();
         return;
       }
       if ((data.term?.revision || 0) !== revision()) {
         locked = fields.disabled = true;
         $('cal-confirm').value = '';
         $('cal-reload').hidden = false;
-        $('cal-status').textContent = 'The published dates changed. Reload the calendar before editing.';
+        $('cal-status').textContent = 'The published dates changed. Reload the calendar before editing.';globalThis.LHTone?.($('cal-status'),'warning');
       } else if (data.today !== today) {
         today = data.today;
         reflect(false);

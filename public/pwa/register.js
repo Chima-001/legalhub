@@ -19,7 +19,7 @@
       (home &&
         document.documentElement.dataset.lhInstallHome === '1' &&
         ['', '#levels', '#resources'].includes(location.hash)));
-  if (!normalPage()) return;
+  if (!normalPage() || document.documentElement.dataset.deviceRead!==undefined) return;
   const note = document.querySelector('[data-lh-state]'),
     install = document.querySelector('[data-lh-install]'),
     help = document.querySelector('[data-lh-help]');
@@ -61,7 +61,7 @@
     }
   }
   function startHome() {
-    if (!home || invite || loading || !normalPage() || installed() || navigator.onLine === false) return;
+    if (!home || document.documentElement.dataset.deviceRead!==undefined || invite || loading || !normalPage() || installed() || navigator.onLine === false) return;
     loading = true;
     // Deliberately outside the public reading cache: no invitation on offline fallback or Study.
     invitationModule()
@@ -119,6 +119,7 @@
         ? 'Offline · public guides ready'
         : 'Public guides ready on this device'
       : reason || 'Offline preparation is unavailable. Use this page online and retry.';
+    if (!available) globalThis.LHTone?.(note,reason?'warning':'error');
   }
   if (!window.isSecureContext || !('serviceWorker' in navigator)) {
     display('Online reading only here. Offline guides need HTTPS or localhost and a supported browser.');

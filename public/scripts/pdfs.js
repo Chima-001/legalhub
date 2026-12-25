@@ -40,7 +40,7 @@
     return [...new Set(values.filter(Boolean))];
   }
 
-  function updateCourseFilters() {
+  function updateCourseFilters(keepCourse = false) {
     if (selectedLevel === 'Relevant') selectedSemester = 'all';
     ALL_COURSES = ['All', ...getCourseSuggestions()];
     // A desk can acquire a course before the library's legacy suggestion list is updated.
@@ -48,6 +48,8 @@
     if (requestedCourse && !userChangedScope && !ALL_COURSES.includes(requestedCourse)) {
       ALL_COURSES.push(requestedCourse);
     }
+    // Editing the last item in a course must not silently broaden the reader's selection.
+    if (keepCourse && !ALL_COURSES.includes(activeFilter)) ALL_COURSES.push(activeFilter);
     if (!ALL_COURSES.includes(activeFilter)) activeFilter = 'All';
     document.getElementById('levelFilter').value = selectedLevel;
     const semesterSelect = document.getElementById('semesterFilter');
@@ -69,7 +71,7 @@
   }
 
   const PDF_JS_VERSION = '3.11.174';
-  pdfjsLib.GlobalWorkerOptions.workerSrc =
+  if(typeof pdfjsLib!=='undefined')pdfjsLib.GlobalWorkerOptions.workerSrc =
     `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDF_JS_VERSION}/pdf.worker.min.js`;
 
   const PDF_FOLDER = null; // no longer used - files now load via signed URLs from Supabase
@@ -140,7 +142,7 @@
     profileNote = document.createElement('p');
     profileNote.setAttribute('role', 'status');
     profileNote.textContent = 'Your study level is unavailable. Showing all levels and semesters; you can choose either filter.';
-    host.after(profileNote);
+    globalThis.LHTone?.(profileNote,'warning');host.after(profileNote);
   }
   let selectedSemester = requestedLevel === 'Relevant' ? 'all' : requestedSemester;
   let userChangedScope = false;
@@ -148,16 +150,13 @@
   let viewerId = null;
 
   async function loadUserFilters() {
+    if(globalThis.LHSession?.offlinePage()){viewerId=globalThis.LHSession.read()?.id;return;}
     const { data: { user } } = await supabaseClient.auth.getUser();
     if (!user) return;
     viewerId = user.id;
 
-    const [role, level] = await Promise.allSettled([
-      supabaseClient.from('users').select('is_admin').eq('id', user.id).single(),
-      supabaseClient.rpc('get_effective_level', { p_uid: user.id })
-    ]);
-    isAdmin = role.status === 'fulfilled' && !role.value.error && role.value.data?.is_admin === true;
-    const profileLevel = level.status === 'fulfilled' && !level.value.error ? level.value.data : null;
+    const level = await supabaseClient.rpc('get_effective_level', { p_uid: user.id });
+    const profileLevel = !level.error ? level.data : null;
     if (acceptProfileLevel && ['100L', '200L', '300L', '400L', '500L'].includes(profileLevel)) {
       selectedLevel = profileLevel;
       if (unscopedEntry) selectedSemester = 'first';
@@ -167,7 +166,25 @@
     document.getElementById('levelFilter').value = selectedLevel;
   }
 
+  function libraryBook(m, url) {
+    return {
+      ...generateBookData(m.material_name || m.file_name, m.course),
+      materialName: m.material_name || m.file_name.replace(/\.pdf$/i, ''),
+      level: m.level || 'relevant', semester: m.semester || 'all', url,
+      reviewItem: { id: m.id, file_name: m.file_name, material_name: m.material_name,
+        level: m.level, semester: m.semester, course: m.course, status: 'approved', storage_path: m.storage_path },
+      materialId: m.id, storagePath: m.storage_path,
+    };
+  }
+
   async function loadApprovedMaterials() {
+    if(globalThis.LHSession?.offlinePage()){
+      const S=window.LHShelf, all=await S.list(S.fence()), inv=all.find(x=>x.key==='library'), files=all.filter(x=>x.kind==='pdf' && x.binary>0);
+      const rows=new Map(files.map(x=>[x.id,x]));for(const x of inv?.rows || []) rows.set(x.id,x);
+      books=Array.from(rows.values(),m=>({...libraryBook({...m,file_name:m.title,material_name:m.title},null),localReady:files.some(f=>f.id===m.id)}));
+      libraryState='ready';document.getElementById('offline-status').textContent='Offline · showing the last saved catalogue. Read and download files saved on this device.';updateCourseFilters();return;
+    }
+    const shelf=window.LHReading, start=shelf?.ticket();
     const { data, error } = await supabaseClient
       .from("materials")
       .select("id, file_name, material_name, course, level, semester, storage_path")
@@ -175,20 +192,12 @@
 
     if (error || !Array.isArray(data)) throw Error('Approved materials unavailable');
 
+    if(shelf)void import('../pwa/reading-data.mjs').then(m=>shelf.save(start,'library',m.inventory(data))).catch(()=>{});
     const withUrls = await Promise.all(data.map(async (m) => {
       const { data: signed } = await supabaseClient.functions.invoke("r2-presign", {
         body: { action: "download", key: m.storage_path },
       });
-      return {
-        ...generateBookData(m.material_name || m.file_name, m.course),
-        materialName: m.material_name || m.file_name.replace(/\.pdf$/i, ''),
-        level: m.level || 'relevant',
-        semester: m.semester || 'all',
-        url: signed?.downloadUrl || null,
-        reviewItem: {id:m.id, material_name:m.material_name, file_name:m.file_name, level:m.level,semester:m.semester,course:m.course,status:"approved",storage_path:m.storage_path},
-        materialId: m.id,
-        storagePath: m.storage_path,
-      };
+      return libraryBook(m, signed?.downloadUrl || null);
     }));
 
     books = withUrls.filter(b => b.url);
@@ -218,6 +227,7 @@
     const placeholder = container.querySelector('.cover-placeholder');
     const fallback = container.querySelector('.cover-fallback');
 
+    if(!filePath || typeof pdfjsLib==='undefined'){showFallback();return;}
     if (coverCache.has(book.materialId)) {
       const dataUrl = coverCache.get(book.materialId);
       const ctx = canvas.getContext('2d');
@@ -261,25 +271,6 @@
       if (placeholder) placeholder.style.display = 'none';
     }
   }
-
-  // ─── 5. DOWNLOAD HELPER ────────────────────────────────────────
-
-  window.downloadPDF = async function (filePath, fileName) {
-    try {
-      const response = await fetch(filePath);
-      const blob = await response.blob();
-      const blobUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = (fileName || 'document') + '.pdf';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(blobUrl);
-    } catch (err) {
-      alert('Could not download this file. Try again.');
-    }
-  };
 
   // ─── 6. BUILD UI COMPONENTS ────────────────────────────────────
 
@@ -338,8 +329,8 @@
       const message = document.createElement('p');
       message.className = 'empty-state';
       message.setAttribute('role', 'status');
-      message.textContent = libraryState === 'loading' ? 'Loading approved materials…' : 'Library temporarily unavailable. Please try again.';
-      grid.replaceChildren(message);
+      message.textContent = libraryState === 'loading' ? 'Loading materials…' : 'Library temporarily unavailable. Please try again.';
+      if(libraryState!=='loading')globalThis.LHTone?.(message,'error');grid.replaceChildren(message);
       return;
     }
     filteredBooks = books.filter(book => {
@@ -385,20 +376,19 @@
                 </div>
               </div>
               ${isAdmin ? `
-                <button class="material-kebab" type="button" aria-label="Material actions"
-                  data-book-action="menu"
-                  style="position:absolute; top:8px; right:8px; z-index:5; width:28px; height:28px; border-radius:50%; border:none; background:rgba(255,255,255,0.9); box-shadow:0 1px 4px rgba(0,0,0,0.2); cursor:pointer; font-weight:bold; font-size:16px; line-height:1;">⋮</button>
-                <div class="kebab-menu" style="display:none; position:absolute; top:38px; right:8px; z-index:6; background:white; border-radius:8px; box-shadow:0 4px 12px rgba(0,0,0,0.2); overflow:hidden;">
-                  <button type="button" data-book-action="delete"
-                    style="display:block; width:100%; padding:8px 16px; border:none; background:white; color:#dc2626; font-size:13px; cursor:pointer; text-align:left;">Delete</button>
+                <button class="material-kebab" type="button" aria-label="Material actions" aria-expanded="false" data-book-action="menu">⋮</button>
+                <div class="kebab-menu" style="display:none">
+                  <button type="button" data-book-action="edit">Edit</button>
+                  <button type="button" data-book-action="delete">Delete</button>
                 </div>
               ` : ""}
               <div class="book-meta">
                 <div class="book-title">${textHTML(book.materialName)}</div>
                 <span class="course-tag">${textHTML(courseLabel(book.courseName, catalog.filter(r => r.level === book.level && (book.semester === 'all' || r.semester === book.semester))))}</span>
+                ${book.localReady===false?'<small>Not saved · connect to read</small>':''}
                 <div class="book-actions">
-                  <button class="btn-read" type="button" data-book-action="read">📖 Read</button>
-                  <button class="btn-download" type="button" data-book-action="download">⬇ Download</button>
+                  <button class="btn-read" type="button" data-book-action="read" ${book.localReady===false?'disabled':''}>📖 Read</button>
+                  <button class="btn-download" type="button" data-book-action="download" ${book.localReady===false?'disabled':''}>⬇ Download</button>
                   <button class="btn-share" type="button" data-book-action="share" aria-label="Share material" title="Share material">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                       <path d="M12 16V4m0 0L7 9m5-5 5 5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"
@@ -435,7 +425,9 @@
   });
 
   document.addEventListener('keydown', (e) => {
-    if (document.querySelector?.('dialog.lh-review[open]')) return;
+    if (document.querySelector?.('dialog.lh-review[open], dialog.library-editor[open]')) return;
+    const openMenu = e.key === 'Escape' && grid.querySelector?.('.material-kebab[aria-expanded="true"]');
+    if (openMenu) { window.toggleKebabMenu(openMenu); openMenu.focus(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
       e.preventDefault();
       searchInput.focus();
@@ -490,7 +482,12 @@
   let resizeTimer;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(render, 400);
+    resizeTimer = setTimeout(() => {
+      // A delayed redraw after rotation must not remove the disclosure a reader just opened.
+      if (grid.querySelector?.('.material-kebab[aria-expanded="true"]') ||
+          document.querySelector?.('dialog.library-editor[open], dialog.lh-review[open]')) return;
+      render();
+    }, 400);
     if (window.innerWidth >= 901) {
       closeBottomSheet();
     }
@@ -500,7 +497,7 @@
 
   updateCourseFilters();
   // Keep explicit URL filters and approved old/archived materials, even if the optional list read fails.
-  import('./academic/catalog.mjs').then(m => m.readCatalog(supabaseClient)).then(rows => {
+  if(!globalThis.LHSession?.offlinePage())import('./academic/catalog.mjs').then(m => m.readCatalog(supabaseClient)).then(rows => {
     catalog = rows;
     updateCourseFilters();
   }).catch(() => {
@@ -511,6 +508,19 @@
     note.textContent = 'Course list temporarily unavailable. Filters from approved materials are still available.';
     host.after(note);
   });
+  let moderator = null, menuEpoch = 0;
+  globalThis.LHRoleView?.watch({ change(id) {
+    if (moderator === id) return;
+    moderator = id;
+    ++menuEpoch;
+    isAdmin = !!id;
+    document.querySelector('dialog.library-editor[open]')?.close();
+    if (!isAdmin) {
+      document.querySelector('dialog.lh-review[open]')?.close();
+      document.getElementById('lh-moderation-result')?.remove();const n=document.getElementById('lh-library-action-error');if(n)n.textContent='';
+    }
+    if (libraryState === 'ready') render();
+  }});
   loadUserFilters().catch(explainMissingDefault).then(() => {
     updateCourseFilters();
     return loadApprovedMaterials();
@@ -521,15 +531,25 @@
   console.log(`📚 Library ready · ${books.length} book(s) · ${ALL_COURSES.length - 1} courses`);
   console.log('💡 Click any card to open the PDF · Ctrl+K to search');
 
-  window.toggleKebabMenu = function (btn) {
-    document.querySelectorAll('.kebab-menu').forEach(menu => {
-      if (menu !== btn.nextElementSibling) menu.style.display = 'none';
-    });
-    const menu = btn.nextElementSibling;
-    menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+  function closeKebabMenus() {
+    for (const menu of grid.querySelectorAll('.kebab-menu')) {
+      menu.style.display = 'none';
+      menu.previousElementSibling.setAttribute('aria-expanded', 'false');
+    }
+  }
+  window.toggleKebabMenu = function (button) {
+    const open = button.getAttribute('aria-expanded') !== 'true';
+    closeKebabMenus();
+    if (open) {
+      button.nextElementSibling.style.display = 'block';
+      button.setAttribute('aria-expanded', 'true');
+    }
   };
 
+  let shareAttempt = 0;
   window.shareMaterial = async function (materialId, materialName) {
+    const ticket = ++shareAttempt, notice = document.getElementById('share-status');
+    if (notice) notice.textContent = '';
     const shareUrl = new URL('./pdf.html', window.location.href);
     // A shared item is not restricted to the recipient's default level or the sender's desk.
     shareUrl.searchParams.set('level', 'all');
@@ -547,17 +567,21 @@
       }
 
       await navigator.clipboard.writeText(shareUrl.href);
-      alert('Material link copied to your clipboard.');
+      if (ticket !== shareAttempt) return;
+      const copied = 'Material link copied to your clipboard.';
+      if (notice) {
+        notice.textContent = copied;
+        globalThis.LHExpireReceipt?.(notice);
+      } else alert(copied); // Older page markup, before the live region was added.
     } catch (error) {
-      if (error.name !== 'AbortError') {
-        alert('Could not share this material. Please copy the link from your browser.');
+      if (error.name !== 'AbortError' && ticket===shareAttempt) {
+        const msg='Could not share this material. Please copy the link from your browser.';if(notice){notice.textContent=msg;globalThis.LHExpireReceipt?.(notice,'','error');}else alert(msg);
       }
     }
   };
 
-  document.addEventListener('click', () => {
-    document.querySelectorAll('.kebab-menu').forEach(menu => menu.style.display = 'none');
-  });
+  document.addEventListener('click', closeKebabMenus);
+  let reviewing = false;
 
   grid.addEventListener('click', async event => {
     const button=event.target.closest('button[data-book-action]');
@@ -567,19 +591,51 @@
     if(!book)return;
     switch(button.dataset.bookAction){
       case 'menu': window.toggleKebabMenu(button);break;
-      case 'read': window.open(book.url,'_blank','noopener,noreferrer');break;
-      case 'download': await window.downloadPDF(book.url,book.materialName);break;
+      case 'read':
+      case 'download': {
+        const note=(msg,tone)=>{const el=document.getElementById('offline-status');if(!el)return;el.textContent=msg;if(tone==='success')globalThis.LHExpireReceipt?.(el);else globalThis.LHTone?.(el,tone);};
+        try { const {readApproved}=await import('../pwa/reader-actions.mjs');
+          await readApproved(supabaseClient,book,viewerId,button.dataset.bookAction==='download',note);
+        } catch {note('Reading tools unavailable. Reopen the Library online.','error');} break;
+      }
       case 'share': await window.shareMaterial(book.materialId,book.materialName);break;
-      case 'delete':
-        if(!isAdmin||!viewerId)return;
+      case 'edit':
+      case 'delete': {
+        if (!isAdmin || !moderator || reviewing) return;
+        document.getElementById('lh-library-action-error').textContent='';const actor = moderator, ticket = menuEpoch, visible = () => ticket === menuEpoch && moderator === actor;
+        const editing = button.dataset.bookAction === 'edit';
+        reviewing = true;
+        closeKebabMenus();
+        // Return focus to the disclosure, not the now-hidden menu item.
+        card.querySelector('.material-kebab').focus({ preventScroll: true });
         try {
-          const {reviewMaterial}=await import('./materials/review.mjs');
-          if(await reviewMaterial(supabaseClient,{actor:viewerId,item:book.reviewItem,action:'delete'})){
-            coverCache.delete(book.materialId);
-            books=books.filter(b=>b.materialId!==book.materialId);updateCourseFilters();
+          if (editing) {
+            const { editApprovedMaterial, reportLibraryEdit } = await import('./materials/approved-editor.mjs');
+            if (!visible()) return;
+            const saved = await editApprovedMaterial(supabaseClient, { actor, item: book.reviewItem, catalog, visible });
+            if (saved && visible()) {
+              if (saved.catalog) catalog = saved.catalog;
+              books = books.map(b => b.materialId === saved.row.id ? libraryBook(saved.row, b.url) : b);
+              updateCourseFilters(true);
+              reportLibraryEdit(saved.row, filteredBooks.some(b => b.materialId === saved.row.id));
+            }
+          } else {
+            const { reviewMaterial } = await import('./materials/review.mjs');
+            if (visible() && await reviewMaterial(supabaseClient, {actor,item:book.reviewItem,action:'delete',visible}) && visible()) {
+              coverCache.delete(book.materialId);
+              books = books.filter(b => b.materialId !== book.materialId); updateCourseFilters();
+            }
           }
-        }catch(error){alert(error.message||'Could not review the material. Reload to try again.');}
+        } catch (error) { if (visible()) {const n=document.getElementById('lh-library-action-error');n.textContent=error.message || 'Could not review the material. Reload to try again.';globalThis.LHTone?.(n,'error');} }
+        finally {
+          reviewing = false;
+          if (visible()) {
+            const index = filteredBooks.findIndex(b => b.materialId === book.materialId);
+            (grid.querySelector(`[data-book-index="${index}"] .material-kebab`) || searchInput).focus({ preventScroll: true });
+          }
+        }
         break;
+      }
     }
   });
 })();

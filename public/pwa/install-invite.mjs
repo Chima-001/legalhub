@@ -213,7 +213,7 @@ export function mountInvitation({ root, normalPage, installed, canPrompt, prompt
     const copy = element(
       'p',
       'lh-invite__copy',
-      'Open LegalHub from your Home Screen. Once prepared, the public study guides work offline. Library PDFs still need a connection.',
+      'Open LegalHub from your Home Screen. Read the public guides and your saved study materials offline. New downloads need a connection.',
     );
     const actions = element('div', 'lh-invite__actions');
     primary = element('button', 'lh-invite__primary');

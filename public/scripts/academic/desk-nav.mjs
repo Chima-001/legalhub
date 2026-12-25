@@ -113,7 +113,7 @@ export function mountDeskNavigation(frame, client) {
   const access = createAdminLinkGate({
     read: () => client.rpc('get_academic_calendar'),
     valid: (data) => window.LegalHubTerm?.validCalendar(data) === true,
-    visible: () => !document.hidden,
+    visible: () => !document.hidden && navigator.onLine !== false,
     show(yes) {
       if (link.hidden !== !yes) {
         link.hidden = !yes;
@@ -122,6 +122,8 @@ export function mountDeskNavigation(frame, client) {
     },
   });
   document.addEventListener('visibilitychange', access.refresh);
+  window.addEventListener('offline', access.refresh);
+  window.addEventListener('online', access.refresh);
   // Same cadence as Home while the page remains open; no read for a hidden or signed-out tab.
   window.setInterval(access.poll, 60000);
   window.addEventListener('pagehide', () => access.session(null));
