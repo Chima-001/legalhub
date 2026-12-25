@@ -40,7 +40,7 @@
     return [...new Set(values.filter(Boolean))];
   }
 
-  function updateCourseFilters() {
+  function updateCourseFilters(keepCourse = false) {
     if (selectedLevel === 'Relevant') selectedSemester = 'all';
     ALL_COURSES = ['All', ...getCourseSuggestions()];
     // A desk can acquire a course before the library's legacy suggestion list is updated.
@@ -48,6 +48,8 @@
     if (requestedCourse && !userChangedScope && !ALL_COURSES.includes(requestedCourse)) {
       ALL_COURSES.push(requestedCourse);
     }
+    // Editing the last item in a course must not silently broaden the reader's selection.
+    if (keepCourse && !ALL_COURSES.includes(activeFilter)) ALL_COURSES.push(activeFilter);
     if (!ALL_COURSES.includes(activeFilter)) activeFilter = 'All';
     document.getElementById('levelFilter').value = selectedLevel;
     const semesterSelect = document.getElementById('semesterFilter');
@@ -163,6 +165,17 @@
     document.getElementById('levelFilter').value = selectedLevel;
   }
 
+  function libraryBook(m, url) {
+    return {
+      ...generateBookData(m.material_name || m.file_name, m.course),
+      materialName: m.material_name || m.file_name.replace(/\.pdf$/i, ''),
+      level: m.level || 'relevant', semester: m.semester || 'all', url,
+      reviewItem: { id: m.id, file_name: m.file_name, material_name: m.material_name,
+        level: m.level, semester: m.semester, course: m.course, status: 'approved', storage_path: m.storage_path },
+      materialId: m.id, storagePath: m.storage_path,
+    };
+  }
+
   async function loadApprovedMaterials() {
     const { data, error } = await supabaseClient
       .from("materials")
@@ -175,16 +188,7 @@
       const { data: signed } = await supabaseClient.functions.invoke("r2-presign", {
         body: { action: "download", key: m.storage_path },
       });
-      return {
-        ...generateBookData(m.material_name || m.file_name, m.course),
-        materialName: m.material_name || m.file_name.replace(/\.pdf$/i, ''),
-        level: m.level || 'relevant',
-        semester: m.semester || 'all',
-        url: signed?.downloadUrl || null,
-        reviewItem: {id:m.id, material_name:m.material_name, file_name:m.file_name, level:m.level,semester:m.semester,course:m.course,status:"approved",storage_path:m.storage_path},
-        materialId: m.id,
-        storagePath: m.storage_path,
-      };
+      return libraryBook(m, signed?.downloadUrl || null);
     }));
 
     books = withUrls.filter(b => b.url);
@@ -381,12 +385,10 @@
                 </div>
               </div>
               ${isAdmin ? `
-                <button class="material-kebab" type="button" aria-label="Material actions"
-                  data-book-action="menu"
-                  style="position:absolute; top:8px; right:8px; z-index:5; width:28px; height:28px; border-radius:50%; border:none; background:rgba(255,255,255,0.9); box-shadow:0 1px 4px rgba(0,0,0,0.2); cursor:pointer; font-weight:bold; font-size:16px; line-height:1;">⋮</button>
-                <div class="kebab-menu" style="display:none; position:absolute; top:38px; right:8px; z-index:6; background:white; border-radius:8px; box-shadow:0 4px 12px rgba(0,0,0,0.2); overflow:hidden;">
-                  <button type="button" data-book-action="delete"
-                    style="display:block; width:100%; padding:8px 16px; border:none; background:white; color:#dc2626; font-size:13px; cursor:pointer; text-align:left;">Delete</button>
+                <button class="material-kebab" type="button" aria-label="Material actions" aria-expanded="false" data-book-action="menu">⋮</button>
+                <div class="kebab-menu" style="display:none">
+                  <button type="button" data-book-action="edit">Edit</button>
+                  <button type="button" data-book-action="delete">Delete</button>
                 </div>
               ` : ""}
               <div class="book-meta">
@@ -431,7 +433,9 @@
   });
 
   document.addEventListener('keydown', (e) => {
-    if (document.querySelector?.('dialog.lh-review[open]')) return;
+    if (document.querySelector?.('dialog.lh-review[open], dialog.library-editor[open]')) return;
+    const openMenu = e.key === 'Escape' && grid.querySelector?.('.material-kebab[aria-expanded="true"]');
+    if (openMenu) { window.toggleKebabMenu(openMenu); openMenu.focus(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
       e.preventDefault();
       searchInput.focus();
@@ -486,7 +490,12 @@
   let resizeTimer;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(render, 400);
+    resizeTimer = setTimeout(() => {
+      // A delayed redraw after rotation must not remove the disclosure a reader just opened.
+      if (grid.querySelector?.('.material-kebab[aria-expanded="true"]') ||
+          document.querySelector?.('dialog.library-editor[open], dialog.lh-review[open]')) return;
+      render();
+    }, 400);
     if (window.innerWidth >= 901) {
       closeBottomSheet();
     }
@@ -513,6 +522,7 @@
     moderator = id;
     ++menuEpoch;
     isAdmin = !!id;
+    document.querySelector('dialog.library-editor[open]')?.close();
     if (!isAdmin) {
       document.querySelector('dialog.lh-review[open]')?.close();
       document.getElementById('lh-moderation-result')?.remove();
@@ -529,12 +539,19 @@
   console.log(`📚 Library ready · ${books.length} book(s) · ${ALL_COURSES.length - 1} courses`);
   console.log('💡 Click any card to open the PDF · Ctrl+K to search');
 
-  window.toggleKebabMenu = function (btn) {
-    document.querySelectorAll('.kebab-menu').forEach(menu => {
-      if (menu !== btn.nextElementSibling) menu.style.display = 'none';
-    });
-    const menu = btn.nextElementSibling;
-    menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+  function closeKebabMenus() {
+    for (const menu of grid.querySelectorAll('.kebab-menu')) {
+      menu.style.display = 'none';
+      menu.previousElementSibling.setAttribute('aria-expanded', 'false');
+    }
+  }
+  window.toggleKebabMenu = function (button) {
+    const open = button.getAttribute('aria-expanded') !== 'true';
+    closeKebabMenus();
+    if (open) {
+      button.nextElementSibling.style.display = 'block';
+      button.setAttribute('aria-expanded', 'true');
+    }
   };
 
   let shareAttempt = 0;
@@ -571,9 +588,8 @@
     }
   };
 
-  document.addEventListener('click', () => {
-    document.querySelectorAll('.kebab-menu').forEach(menu => menu.style.display = 'none');
-  });
+  document.addEventListener('click', closeKebabMenus);
+  let reviewing = false;
 
   grid.addEventListener('click', async event => {
     const button=event.target.closest('button[data-book-action]');
@@ -586,17 +602,43 @@
       case 'read': window.open(book.url,'_blank','noopener,noreferrer');break;
       case 'download': await window.downloadPDF(book.url,book.materialName);break;
       case 'share': await window.shareMaterial(book.materialId,book.materialName);break;
-      case 'delete':
-        if(!isAdmin||!moderator)return;
+      case 'edit':
+      case 'delete': {
+        if (!isAdmin || !moderator || reviewing) return;
         const actor = moderator, ticket = menuEpoch, visible = () => ticket === menuEpoch && moderator === actor;
+        const editing = button.dataset.bookAction === 'edit';
+        reviewing = true;
+        closeKebabMenus();
+        // Return focus to the disclosure, not the now-hidden menu item.
+        card.querySelector('.material-kebab').focus({ preventScroll: true });
         try {
-          const {reviewMaterial}=await import('./materials/review.mjs');
-          if(visible() && await reviewMaterial(supabaseClient,{actor,item:book.reviewItem,action:'delete',visible}) && visible()){
-            coverCache.delete(book.materialId);
-            books=books.filter(b=>b.materialId!==book.materialId);updateCourseFilters();
+          if (editing) {
+            const { editApprovedMaterial, reportLibraryEdit } = await import('./materials/approved-editor.mjs');
+            if (!visible()) return;
+            const saved = await editApprovedMaterial(supabaseClient, { actor, item: book.reviewItem, catalog, visible });
+            if (saved && visible()) {
+              if (saved.catalog) catalog = saved.catalog;
+              books = books.map(b => b.materialId === saved.row.id ? libraryBook(saved.row, b.url) : b);
+              updateCourseFilters(true);
+              reportLibraryEdit(saved.row, filteredBooks.some(b => b.materialId === saved.row.id));
+            }
+          } else {
+            const { reviewMaterial } = await import('./materials/review.mjs');
+            if (visible() && await reviewMaterial(supabaseClient, {actor,item:book.reviewItem,action:'delete',visible}) && visible()) {
+              coverCache.delete(book.materialId);
+              books = books.filter(b => b.materialId !== book.materialId); updateCourseFilters();
+            }
           }
-        }catch(error){if(visible())alert(error.message||'Could not review the material. Reload to try again.');}
+        } catch (error) { if (visible()) alert(error.message || 'Could not review the material. Reload to try again.'); }
+        finally {
+          reviewing = false;
+          if (visible()) {
+            const index = filteredBooks.findIndex(b => b.materialId === book.materialId);
+            (grid.querySelector(`[data-book-index="${index}"] .material-kebab`) || searchInput).focus({ preventScroll: true });
+          }
+        }
         break;
+      }
     }
   });
 })();

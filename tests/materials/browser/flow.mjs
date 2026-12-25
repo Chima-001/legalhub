@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { alertFixture, uid } from '../alert-fixture.mjs';
+import { checkApprovedEdits } from './approved-edit.mjs';
 import { panelReceipts } from './receipt-panels.mjs';
 import { checkCaseControls } from './case-visibility.mjs';
 const lab = ['--practice', '--practice-smoke'].includes(process.argv[2]),
@@ -44,6 +45,7 @@ const files = new Map(),
   inserted = [],
   errors = [],
   foreign = [];
+let approvedWrites = 0, signerCalls = 0;
 let failCleanup = false,
   serial = Promise.resolve();
 function isolated(fn) {
@@ -116,14 +118,21 @@ async function call(who, op, p) {
     let sql = 'SELECT * FROM public.materials WHERE ' + where + ' ORDER BY uploaded_at,id';
     if (op === 'update') {
       assert(p.single);
-      assert('id' in p.filters && p.filters.status === 'pending');
+      assert('id' in p.filters && ['pending','approved'].includes(p.filters.status));
+      const approved = p.filters.status === 'approved';
+      if (approved) {
+        assert.deepEqual(Object.keys(p.filters).sort(), [...cols].sort());
+        assert.deepEqual(p.columns.split(',').sort(), [...cols].sort());
+        assert(Object.keys(p.values).every(k=>['material_name','course','level','semester'].includes(k)));
+        approvedWrites++;
+      }
       const set = Object.entries(p.values)
         .map(([k, v]) => {
           assert(['status', 'course', 'material_name', 'level', 'semester'].includes(k));
           return k + '=' + param(v);
         })
         .join(',');
-      sql = 'UPDATE public.materials SET ' + set + ' WHERE ' + where + ' RETURNING id';
+      sql = 'UPDATE public.materials SET ' + set + ' WHERE ' + where + ' RETURNING ' + (approved ? cols.join(',') : 'id');
     }
     if (p.limit) {
       assert.equal(p.limit, 2);
@@ -158,6 +167,7 @@ async function call(who, op, p) {
     return { data: null, error: null, status: 201 };
   }
   if (op !== 'r2') throw Error('Unknown fixture operation');
+  ++signerCalls;
   if (p.action === 'upload') {
     const index = issued.length,
       key = `materials/${actor}/${index}_scan.pdf`;
@@ -253,12 +263,12 @@ async function visit(who, mount, width) {
         },
         from(table) {
           const filters = {};
-          let values = null;
+          let values = null, columns;
           const exec = (single = false, limit = null) =>
-            window.localOnly(values ? 'update' : 'read', { table, filters, values, single, limit });
+            window.localOnly(values ? 'update' : 'read', { table, filters, values, single, limit, columns });
           return {
-            select() {
-              return this;
+            select(list) {
+              columns = list; return this;
             },
             update(v) {
               values = v;
@@ -651,6 +661,7 @@ async function automatedFlow() {
     await as(0);
     assert.equal(await scalar('select count(*)::int from lh_mail_transport.fake_requests'), 2);
   });
+  await checkApprovedEdits({admin,student,fixture:f,isolated,files,requestCounts:()=>({approvedWrites,signerCalls})});
   await checkCaseControls({browser,uid,role:who=>isolated(async()=>{await as(who);return await scalar('SELECT public.lh_admin_capabilities()');})});
   await panelReceipts(admin);
   assert.deepEqual(errors, []);

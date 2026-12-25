@@ -1,8 +1,15 @@
 // Materials and Library share a simple Yes/No. Authority is the existing RLS policy / JWT-verified R2 function.
 const fields = ['id', 'file_name', 'material_name', 'level', 'semester', 'course', 'status', 'storage_path'];
-const expected = { edit: 'pending', approve: 'pending', reject: 'pending', delete: 'approved' };
+const expected = {
+  edit: 'pending',
+  editApproved: 'approved',
+  approve: 'pending',
+  reject: 'pending',
+  delete: 'approved',
+};
 const labels = {
   edit: 'Save changes',
+  editApproved: 'Save Library changes',
   approve: 'Approve material',
   reject: 'Reject material',
   delete: 'Delete from Library',
@@ -86,7 +93,9 @@ function yesOrNo({ action, title, details }) {
 // Keep the result outside the queue/grid, which the owning page redraws after a confirmed action.
 function notice(action, message) {
   if (typeof document === 'undefined') return;
-  const anchor = document.getElementById(action === 'delete' ? 'bookGrid' : 'pending-list');
+  const anchor = document.getElementById(
+    ['delete', 'editApproved'].includes(action) ? 'bookGrid' : 'pending-list',
+  );
   if (!anchor?.parentNode) return;
   let n = document.getElementById('lh-moderation-result');
   if (!n) {
@@ -94,11 +103,19 @@ function notice(action, message) {
     n.id = 'lh-moderation-result';
     n.setAttribute('role', 'status');
     n.setAttribute('aria-live', 'polite');
-    n.style.cssText = 'font:600 .9rem/1.45 system-ui;color:inherit;overflow-wrap:anywhere';
+    n.style.cssText = 'font:600 .9rem/1.45 system-ui;overflow-wrap:anywhere';
     anchor.before(n);
   }
+  n.dataset.action = action;
   n.textContent = message;
   if (message) globalThis.LHExpireReceipt?.(n);
+}
+export function reportLibraryEdit(row, shown) {
+  const title = row.material_name || row.file_name;
+  notice(
+    'editApproved',
+    `Library details saved: ${title}.` + (shown ? '' : ' This item no longer matches the current filters.'),
+  );
 }
 async function account(client, id) {
   const r = await client.auth.getUser();
@@ -120,6 +137,40 @@ function checkValues(v) {
     throw Error('Check the material title, level, semester and course.');
   return { material_name: v.material_name.trim(), level: v.level, semester: v.semester, course: v.course };
 }
+// Older approved records can have missing or retired classifications. A title-only correction
+// must not manufacture a placement. A move, in contrast, supplies a full, deliberate destination.
+export function approvedChanges(item, values = {}) {
+  const patch = {};
+  if (Object.hasOwn(values, 'material_name')) {
+    const raw = values.material_name;
+    if (
+      typeof raw !== 'string' ||
+      !raw.trim() ||
+      raw.trim().length > 240 ||
+      /[\u0000-\u001f\u007f]/u.test(raw)
+    )
+      throw Error('Enter a material title of 1–240 characters.');
+    if (raw.trim() !== item.material_name) patch.material_name = raw.trim();
+  }
+  const placement = ['level', 'semester', 'course'];
+  if (placement.some((k) => Object.hasOwn(values, k))) {
+    const { level, semester, course } = values;
+    if (
+      !['100L', '200L', '300L', '400L', '500L', 'relevant'].includes(level) ||
+      !['first', 'second', 'all'].includes(semester) ||
+      typeof course !== 'string' ||
+      !course.trim() ||
+      course.trim() !== course ||
+      course.length > 120 ||
+      /[\u0000-\u001f\u007f]/u.test(course) ||
+      (level === 'relevant' && (semester !== 'all' || course !== 'relevant materials'))
+    )
+      throw Error('Choose a level, semester and course for the new placement.');
+    for (const k of placement) if (values[k] !== item[k]) patch[k] = values[k];
+  }
+  if (!Object.keys(patch).length) throw Error('There are no changes to save.');
+  return patch;
+}
 export async function reviewMaterial(
   client,
   { actor, item, action, values = null, visible = () => true },
@@ -128,23 +179,32 @@ export async function reviewMaterial(
   if (busy) return false;
   if (!actor || !item?.id || !Object.hasOwn(expected, action) || item.status !== expected[action])
     throw Error('Refresh and choose a current material.');
-  const update =
-    action === 'edit' ? checkValues(values) : action === 'approve' ? { status: 'approved' } : null;
+  const approvedEdit = action === 'editApproved';
+  const update = approvedEdit
+    ? approvedChanges(item, values || {})
+    : action === 'edit'
+      ? checkValues(values)
+      : action === 'approve'
+        ? { status: 'approved' }
+        : null;
   const title = item.material_name || item.file_name || 'this material';
   const details =
     action === 'approve'
       ? 'Yes publishes this PDF in the Library.'
-      : action === 'edit'
-        ? `Save as “${update.material_name}” · ${update.level} / ${update.semester} / ${update.course}. The PDF stays unchanged.`
-        : action === 'reject'
-          ? 'Yes permanently removes this pending upload and its PDF.'
-          : 'Yes permanently removes this approved material and its PDF.';
+      : approvedEdit
+        ? 'Only the reviewed details change. The PDF stays approved.'
+        : action === 'edit'
+          ? `Save as “${update.material_name}” · ${update.level} / ${update.semester} / ${update.course}. The PDF stays unchanged.`
+          : action === 'reject'
+            ? 'Yes permanently removes this pending upload and its PDF.'
+            : 'Yes permanently removes this approved material and its PDF.';
   busy = true;
   try {
     notice(action, '');
     const where = [item.file_name, item.level, item.semester, item.course].filter(Boolean).join(' · ');
     if (!(await confirmAction({ action, title, details: [where, details].filter(Boolean).join('\n\n') })))
       return false;
+    if (approvedEdit && !visible()) return false;
     await account(client, actor);
     const me = await client.from('users').select('id,is_admin').eq('id', actor).maybeSingle();
     if (me.error || me.data?.id !== actor || me.data.is_admin !== true) {
@@ -159,14 +219,33 @@ export async function reviewMaterial(
     const row = current.data;
     if (current.error || !row || fields.some((k) => (row[k] ?? null) !== (item[k] ?? null)))
       throw Error('This item changed or is unavailable. Reload before trying again.');
+    let savedRow = null;
     if (update) {
+      if (approvedEdit && ['level', 'semester', 'course'].some((k) => Object.hasOwn(update, k))) {
+        const next = { ...row, ...update };
+        if (next.level !== 'relevant') {
+          const { readCatalog } = await import('../academic/catalog.mjs');
+          const rows = await readCatalog(client, next.level, next.semester === 'all' ? null : next.semester);
+          const matches = rows.filter((r) => r.key.toLowerCase() === next.course.toLowerCase());
+          if (matches.length !== 1 || matches[0].key !== next.course)
+            throw Error('The selected course is no longer a unique published choice. Reload before editing.');
+        }
+      }
       // Conditions belong on the UPDATE itself, so a later edit or approval cannot be silently overwritten.
       await account(client, actor);
+      if (approvedEdit && !visible()) return false;
       let q = client.from('materials').update(update);
       for (const k of fields) q = row[k] == null ? q.is(k, null) : q.eq(k, row[k]);
-      const r = await q.select('id').maybeSingle();
-      if (r.error || r.data?.id !== item.id)
+      const r = await q.select(approvedEdit ? fields.join(',') : 'id').maybeSingle();
+      const next = { ...row, ...update };
+      if (
+        r.error ||
+        r.data?.id !== item.id ||
+        (approvedEdit &&
+          fields.some((k) => !Object.hasOwn(r.data, k) || (r.data[k] ?? null) !== (next[k] ?? null)))
+      )
         throw Error('Change not confirmed. Reload and check the item before trying again.');
+      if (approvedEdit) savedRow = r.data;
     } else {
       const parts = typeof row.storage_path === 'string' ? row.storage_path.split('/') : [];
       if (
@@ -197,8 +276,9 @@ export async function reviewMaterial(
       edit: 'Details saved for',
       delete: 'Removed from the Library',
     };
-    if (visible()) notice(action, `${completed[action]}: ${update?.material_name || title}.`);
-    return true;
+    if (!approvedEdit && visible())
+      notice(action, `${completed[action]}: ${update?.material_name || title}.`);
+    return savedRow || true;
   } finally {
     busy = false;
   }

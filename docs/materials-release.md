@@ -1,13 +1,16 @@
 # Materials and Library: Yes/No moderation
 
-| On this page | Yes | No or Escape |
+| On this page | Confirm | Cancel or Escape |
 | --- | --- | --- |
 | Materials → Pending → **Edit → Save details** | Save the selected title, course, level and semester. The upload stays pending; the PDF is not replaced. | No database or storage change. |
 | Materials → Pending → **Approve** | Publish that item in the Library. No new upload alert. | Leave the item pending. |
 | Materials → Pending → **Reject** | Permanently remove that upload and its PDF. | Keep the record and PDF. |
+| Library → approved item → **⋮ → Edit → Review changes → Save changes** | Update only the reviewed details on that approved record. The PDF, approval and shared item ID stay the same. | Cancel or Escape discards the draft. Back from the review keeps the draft without writing. |
 | Library → approved item → **⋮ → Delete** | Permanently remove that item and its PDF. | Keep the item in the Library. |
 
-There is no typed title on either page. Admin Settings' own term, catalogue and access confirmations are unchanged. A title describes the item; it is not its identifier.
+Neither page asks you to retype a title as confirmation. Admin Settings' own term, catalogue and access confirmations are unchanged. A title describes the item; it is not its identifier.
+
+For an approved item, changing the title alone preserves its original placement, even on older or archived courses. To move it, select **Change course, level or semester**, then choose a published destination (or Relevant materials across all semesters). The review shows before and after. A confirmed save updates the card by ID and reapplies the current filters; a moved item may no longer match. A committed edit appears once in the existing Activity History. This is not a new upload, and does not send a new-upload email.
 
 ## Server paths already used by the published pages
 
